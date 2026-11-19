@@ -78,7 +78,7 @@ export default function GraphCardView({ card }: Props) {
     return (
       <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" ref={containerRef as never}>
         {/* Grid lines */}
-        <line x1={padX} y1={padY} x2={padX} y2={h - padY} stroke="var(--border)" strokeWidth="0.5" />
+        <line x1={padX} y1={padY} x2={padX} y2={h - padY} stroke="var(--separator)" strokeWidth="0.5" />
         <line x1={padX} y1={h - padY} x2={w} y2={h - padY} stroke="var(--border)" strokeWidth="0.5" />
         {/* Mid grid line */}
         <line x1={padX} y1={padY + graphH / 2} x2={w} y2={padY + graphH / 2} stroke="var(--border)" strokeWidth="0.3" strokeDasharray="4 4" />
@@ -87,8 +87,28 @@ export default function GraphCardView({ card }: Props) {
         <text x={padX - 4} y={padY + 4} textAnchor="end" fill="var(--muted)" fontSize="8">{maxVal.toFixed(1)}</text>
         <text x={padX - 4} y={h - padY + 4} textAnchor="end" fill="var(--muted)" fontSize="8">{minVal.toFixed(1)}</text>
 
-        {/* Data line */}
-        <polyline points={polylinePoints} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" />
+        {/* Soft area fill under the curve (Apple Health / Weather style) */}
+        <defs>
+          <linearGradient id={`graph-fill-${card.id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon
+          points={`${padX},${h - padY} ${polylinePoints} ${w},${h - padY}`}
+          fill={`url(#graph-fill-${card.id})`}
+        />
+
+        {/* Data line — non-scaling so the stretched viewBox keeps a crisp 2px stroke */}
+        <polyline
+          points={polylinePoints}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
     );
   };

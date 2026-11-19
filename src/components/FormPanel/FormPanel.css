@@ -26,7 +26,7 @@
 
 .form-panel-title {
   font-size: 10px;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--accent);
 }
@@ -97,7 +97,7 @@
 
 .accordion-title {
   font-size: 9px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
   transition: color 0.15s;

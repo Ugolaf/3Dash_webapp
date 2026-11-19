@@ -18,13 +18,27 @@
   pointer-events: auto;
 }
 
+/* Sheet entrance: rises and settles like an iOS popover */
+.modal-backdrop > * {
+  transform: translateY(12px) scale(0.96);
+  transition: transform 0.4s var(--ease-out);
+}
+
+.modal-backdrop.visible > * {
+  transform: none;
+}
+
+/* Liquid Glass sheet — shared by most entity modals */
 .light-modal {
-  background: var(--surface-alpha);
+  background-color: var(--surface-alpha);
   background-image: var(--panel-dots);
   background-size: var(--panel-dots-size);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
   border: var(--panel-border-width) solid var(--panel-border);
   border-radius: var(--corner-radius);
-  width: 280px;
+  box-shadow: var(--glass-shadow);
+  width: 300px;
   overflow: hidden;
 }
 
@@ -32,8 +46,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
+  padding: 18px 18px 8px 20px;
 }
 
 .modal-title {
@@ -43,9 +56,9 @@
 }
 
 .modal-bulb-icon {
-  width: 36px; height: 36px;
-  border-radius: 8px;
-  border: 1px solid #334155;
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -55,39 +68,49 @@
 
 .modal-entity-name {
   color: var(--text);
-  font-size: 12px;
-  letter-spacing: 0.05em;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .modal-entity-id {
   color: var(--muted);
-  font-size: 9px;
-  letter-spacing: 0.05em;
-  margin-top: 2px;
+  font-size: 12px;
+  margin-top: 1px;
 }
 
+/* Apple-style circular close button */
 .modal-close-btn {
-  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  background: var(--fill);
   border: none;
+  border-radius: 50%;
   color: var(--muted);
-  font-size: 16px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   font-family: inherit;
-  padding: 4px;
-  transition: color 0.15s;
+  padding: 0;
+  transition: background 0.2s, color 0.2s;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .modal-close-btn:hover {
+    background: var(--fill-strong);
     color: var(--text);
   }
 }
 
 .modal-body {
-  padding: 16px 20px;
+  padding: 12px 20px 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .modal-row {
@@ -97,18 +120,20 @@
 }
 
 .modal-label {
-  color: var(--muted);
-  font-size: 10px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
-/* Toggle switch */
+/* iOS switch */
 .toggle-switch {
   position: relative;
-  width: 40px; height: 22px;
+  width: 51px; height: 31px;
+  flex-shrink: 0;
   cursor: pointer;
   display: inline-block;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .toggle-switch input { display: none; }
@@ -116,27 +141,27 @@
 .toggle-track {
   position: absolute;
   inset: 0;
-  background: #1e293b;
-  border-radius: 11px;
-  transition: background 0.2s;
+  background: var(--fill-strong);
+  border-radius: 999px;
+  transition: background 0.25s;
 }
 
 .toggle-thumb {
   position: absolute;
-  top: 3px; left: 3px;
-  width: 16px; height: 16px;
+  top: 2px; left: 2px;
+  width: 27px; height: 27px;
   border-radius: 50%;
-  background: #334155;
-  transition: transform 0.2s, background 0.2s;
+  background: #ffffff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06);
+  transition: transform 0.3s var(--ease-out);
 }
 
 .toggle-switch input:checked + .toggle-track {
-  background: #1a3a2a;
+  background: var(--green);
 }
 
 .toggle-switch input:checked + .toggle-track + .toggle-thumb {
-  transform: translateX(18px);
-  background: var(--green);
+  transform: translateX(20px);
 }
 
 /* Sliders */
@@ -153,10 +178,10 @@
 }
 
 .slider-value {
-  color: #94a3b8;
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  min-width: 32px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 36px;
   text-align: right;
 }
 
@@ -164,14 +189,14 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 3px;
-  border-radius: 3px;
+  height: 6px;
+  border-radius: 999px;
   outline: none;
   cursor: pointer;
 }
 
 .modal-slider.brightness {
-  background: linear-gradient(to right, #1e293b, var(--yellow));
+  background: linear-gradient(to right, var(--fill-strong), var(--yellow));
 }
 
 .modal-slider.warmcold {
@@ -179,23 +204,30 @@
 }
 
 .modal-slider.white {
-  background: linear-gradient(to right, #1e293b, #ffffff);
+  background: linear-gradient(to right, var(--fill-strong), #ffffff);
 }
 
 .modal-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px; height: 14px;
+  width: 24px; height: 24px;
   border-radius: 50%;
-  background: var(--text);
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px #334155;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
   cursor: pointer;
-  transition: box-shadow 0.15s;
+  transition: transform 0.2s var(--ease-out);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .modal-slider::-webkit-slider-thumb:hover {
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--green);
-  }
+.modal-slider::-moz-range-thumb {
+  width: 24px; height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+
+.modal-slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
 }
 
 /* Color section */
@@ -212,6 +244,6 @@
 
 .modal-divider {
   height: 1px;
-  background: var(--border);
+  background: var(--separator);
   margin: 0 -20px;
 }

@@ -174,6 +174,11 @@ export default function Dashboard() {
     const ratio = mobile ? size / window.innerHeight : size / window.innerWidth;
     updateSettings('misc', { panelRatio: ratio });
   }, []);
+  const [panelCollapsed, setPanelCollapsed] = useState(() => getSetting('misc').panelCollapsed);
+  const handlePanelCollapsedChange = useCallback((collapsed: boolean) => {
+    setPanelCollapsed(collapsed);
+    updateSettings('misc', { panelCollapsed: collapsed });
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cardStates, setCardStates] = useState<Record<string, HAState>>({});
   const [gridEditMode, setGridEditMode] = useState(false);
@@ -254,9 +259,10 @@ export default function Dashboard() {
         1,
       );
     } else {
+      // Matches THEME_DEFAULTS bg (#f2f2f7 / #111113)
       scene.clearColor = theme === 'light'
-        ? new Color4(0.94, 0.95, 0.96, 1)
-        : new Color4(0.04, 0.055, 0.1, 1);
+        ? new Color4(0.949, 0.949, 0.969, 1)
+        : new Color4(0.067, 0.067, 0.075, 1);
     }
   }, [theme]);
 
@@ -2113,7 +2119,7 @@ export default function Dashboard() {
 
 
   return (
-    <div className="dashboard-wrapper" style={{ '--panel-size': `${(sidePanelConfig?.cards?.length || gridEditMode) ? panelSize : 0}px` } as React.CSSProperties}>
+    <div className="dashboard-wrapper" style={{ '--panel-size': `${((sidePanelConfig?.cards?.length && !panelCollapsed) || gridEditMode) ? panelSize : 0}px` } as React.CSSProperties}>
       <SidePanel
         config={sidePanelConfig}
         ha={haRef.current}
@@ -2121,6 +2127,8 @@ export default function Dashboard() {
         onSettingsOpen={() => setSettingsOpen(true)}
         panelSize={panelSize}
         onPanelResize={handlePanelResize}
+        collapsed={panelCollapsed}
+        onCollapsedChange={handlePanelCollapsedChange}
         editMode={gridEditMode}
         onEditDone={handleEditGridDone}
         onLayoutChange={handleGridLayoutChange}
@@ -2163,7 +2171,7 @@ export default function Dashboard() {
           className={`floor-fade${fadeVisible ? ' visible' : ''}`}
           style={{
             background: getSetting('appearance').bgColor
-              || (theme === 'light' ? '#f0f2f5' : '#0a0e1a'),
+              || (theme === 'light' ? '#f2f2f7' : '#111113'),
           }}
         />
 
@@ -2316,7 +2324,10 @@ export default function Dashboard() {
           sketchSpecular={sketchSpecular}
           onSketchSpecularChange={handleSketchSpecularChange}
           onDebugToggle={() => setDebugOpen((v) => !v)}
-          onEditGrid={() => setGridEditMode(true)}
+          onEditGrid={() => {
+            setGridEditMode(true);
+            handlePanelCollapsedChange(false);
+          }}
           onChangeHomeView={() => setHomeViewSetting(true)}
           haSettings={getSetting('connection').haSettings}
           onHASettingsSave={(settings) => {

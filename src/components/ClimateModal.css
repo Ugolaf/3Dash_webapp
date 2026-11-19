@@ -3,7 +3,7 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--text);
 }
 
 .climate-status-dot {
@@ -15,7 +15,7 @@
 
 .climate-room {
   margin-left: auto;
-  color: #94a3b8;
+  color: var(--muted);
 }
 
 .climate-target {
@@ -27,8 +27,10 @@
 }
 
 .climate-target-value {
-  font-size: 40px;
-  font-weight: 300;
+  font-family: var(--font-rounded);
+  font-size: 48px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
   min-width: 110px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -37,7 +39,7 @@
 .climate-target-value span {
   font-size: 16px;
   margin-left: 2px;
-  color: #94a3b8;
+  color: var(--muted);
 }
 
 .climate-step {
@@ -47,16 +49,19 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  border: 1px solid #334155;
-  background: rgba(148, 163, 184, 0.08);
-  color: #cbd5e1;
+  border: none;
+  background: var(--fill);
+  color: var(--text);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.2s, transform 0.2s var(--ease-out);
 }
 
 .climate-step:hover {
-  background: rgba(96, 165, 250, 0.12);
-  border-color: #60a5fa;
+  background: var(--fill-strong);
+}
+
+.climate-step:active {
+  transform: scale(0.92);
 }
 
 .climate-chips {
@@ -69,22 +74,22 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
+  padding: 8px 14px;
   border-radius: 999px;
-  border: 1px solid #334155;
-  background: rgba(148, 163, 184, 0.08);
-  color: #cbd5e1;
-  font-size: 12px;
+  border: none;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition: background 0.2s, color 0.2s;
 }
 
 .climate-chip:hover {
-  border-color: #60a5fa;
+  background: var(--fill-strong);
 }
 
 .climate-chip.active {
-  background: rgba(96, 165, 250, 0.18);
-  border-color: #60a5fa;
-  color: #e2e8f0;
+  background: var(--accent);
+  color: var(--on-accent);
 }

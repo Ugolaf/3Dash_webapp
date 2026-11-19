@@ -6,68 +6,86 @@ import type { AppSettings } from '../services/settingsStore';
 type ThemeMode = 'dark' | 'light' | 'auto' | 'system';
 type ResolvedTheme = 'dark' | 'light';
 
-/* ── colour palettes ── */
+/* ── colour palettes (Apple system-inspired) ── */
+// Index-aligned across dark/light: SettingsModal maps a pick to the same
+// index when the theme flips.
 
 export const BG_DARK = [
-  { hex: '#0a0e1a', label: 'Deep Navy' },
-  { hex: '#0d0d0d', label: 'True Black' },
-  { hex: '#1a1a2e', label: 'Midnight Purple' },
-  { hex: '#0f1923', label: 'Dark Slate' },
-  { hex: '#111827', label: 'Charcoal' },
-  { hex: '#0c1222', label: 'Ocean Dark' },
+  { hex: '#111113', label: 'Graphite' },
+  { hex: '#000000', label: 'Black' },
+  { hex: '#1c1c1e', label: 'Space Gray' },
+  { hex: '#0e1525', label: 'Midnight' },
+  { hex: '#17142a', label: 'Deep Purple' },
+  { hex: '#0f1a16', label: 'Forest' },
 ];
 
 export const BG_LIGHT = [
-  { hex: '#f0f2f5', label: 'Cool Gray' },
-  { hex: '#ffffff', label: 'Pure White' },
-  { hex: '#faf5f0', label: 'Warm Cream' },
-  { hex: '#f0fdf4', label: 'Mint Tint' },
-  { hex: '#f8fafc', label: 'Ice White' },
-  { hex: '#f5f0ff', label: 'Lavender Mist' },
+  { hex: '#f2f2f7', label: 'System Gray' },
+  { hex: '#ffffff', label: 'White' },
+  { hex: '#e5e5ea', label: 'Silver' },
+  { hex: '#eef4fb', label: 'Sky' },
+  { hex: '#f3f0fa', label: 'Lavender' },
+  { hex: '#eef7f1', label: 'Mint' },
 ];
 
 export const PRIMARY_ACCENTS = [
-  { hex: '#38bdf8', label: 'Sky Blue' },
-  { hex: '#818cf8', label: 'Indigo' },
-  { hex: '#f472b6', label: 'Pink' },
-  { hex: '#fb923c', label: 'Orange' },
-  { hex: '#a78bfa', label: 'Violet' },
-  { hex: '#2dd4bf', label: 'Teal' },
+  { hex: '#0a84ff', label: 'Blue' },
+  { hex: '#5e5ce6', label: 'Indigo' },
+  { hex: '#ff375f', label: 'Pink' },
+  { hex: '#ff9f0a', label: 'Orange' },
+  { hex: '#bf5af2', label: 'Purple' },
+  { hex: '#40c8e0', label: 'Teal' },
 ];
 
 export const STATUS_ACCENTS = [
-  { hex: '#4ade80', label: 'Green' },
-  { hex: '#38bdf8', label: 'Sky Blue' },
-  { hex: '#fbbf24', label: 'Gold' },
-  { hex: '#f472b6', label: 'Pink' },
-  { hex: '#2dd4bf', label: 'Teal' },
-  { hex: '#a78bfa', label: 'Violet' },
+  { hex: '#30d158', label: 'Green' },
+  { hex: '#0a84ff', label: 'Blue' },
+  { hex: '#ffd60a', label: 'Yellow' },
+  { hex: '#ff375f', label: 'Pink' },
+  { hex: '#40c8e0', label: 'Teal' },
+  { hex: '#bf5af2', label: 'Purple' },
 ];
 
 export const PANEL_BG_DARK = [
-  { hex: '#0d1424', label: 'Deep Navy' },
-  { hex: '#0d0d0d', label: 'True Black' },
-  { hex: '#1a1a2e', label: 'Midnight Purple' },
-  { hex: '#0f1923', label: 'Dark Slate' },
-  { hex: '#111827', label: 'Charcoal' },
-  { hex: '#0c1222', label: 'Ocean Dark' },
+  { hex: '#1c1c1e', label: 'Space Gray' },
+  { hex: '#000000', label: 'Black' },
+  { hex: '#2c2c2e', label: 'Graphite' },
+  { hex: '#141c2e', label: 'Midnight' },
+  { hex: '#1f1a33', label: 'Deep Purple' },
+  { hex: '#13211b', label: 'Forest' },
 ];
 
 export const PANEL_BG_LIGHT = [
-  { hex: '#ffffff', label: 'Pure White' },
-  { hex: '#f0f2f5', label: 'Cool Gray' },
-  { hex: '#faf5f0', label: 'Warm Cream' },
-  { hex: '#f0fdf4', label: 'Mint Tint' },
-  { hex: '#f8fafc', label: 'Ice White' },
-  { hex: '#f5f0ff', label: 'Lavender Mist' },
+  { hex: '#ffffff', label: 'White' },
+  { hex: '#f2f2f7', label: 'System Gray' },
+  { hex: '#e5e5ea', label: 'Silver' },
+  { hex: '#f0f6ff', label: 'Sky' },
+  { hex: '#f6f2ff', label: 'Lavender' },
+  { hex: '#f0faf4', label: 'Mint' },
 ];
 
 /* ── defaults per theme ── */
 
 const THEME_DEFAULTS = {
-  dark: { bg: '#0a0e1a', surface: '#0d1424', accent: '#38bdf8', accentDim: '#0f3a52', green: '#4ade80', border: '#1a2236', border2: '#243044' },
-  light: { bg: '#f0f2f5', surface: '#ffffff', accent: '#0284c7', accentDim: '#dbeafe', green: '#16a34a', border: '#d1d5db', border2: '#b0b8c4' },
+  dark: {
+    bg: '#111113', surface: '#1c1c1e', accent: '#0a84ff', green: '#30d158',
+    border: 'rgba(255, 255, 255, 0.10)', border2: 'rgba(255, 255, 255, 0.18)',
+    // Specular rim of glass surfaces (subtle / large border style)
+    glassEdge: 'rgba(255, 255, 255, 0.14)', glassEdgeStrong: 'rgba(255, 255, 255, 0.26)',
+    backdrop: 'rgba(0, 0, 0, 0.32)',
+  },
+  light: {
+    bg: '#f2f2f7', surface: '#ffffff', accent: '#007aff', green: '#34c759',
+    border: 'rgba(0, 0, 0, 0.10)', border2: 'rgba(0, 0, 0, 0.18)',
+    glassEdge: 'rgba(255, 255, 255, 0.75)', glassEdgeStrong: 'rgba(255, 255, 255, 0.95)',
+    backdrop: 'rgba(0, 0, 0, 0.18)',
+  },
 };
+
+/** Translucency of modal sheets (always glass, independent of panelOpacity). */
+const MODAL_GLASS_ALPHA = 0.72;
+/** Side-panel glass alpha at panelOpacity = 100 %; lower keeps the scene visible through it. */
+const PANEL_GLASS_MAX_ALPHA = 0.6;
 
 /* ── helpers ── */
 
@@ -87,7 +105,8 @@ function lightenHex(hex: string, amount: number): string {
   return `#${[r, g, b].map(c => Math.round(c + (255 - c) * amount).toString(16).padStart(2, '0')).join('')}`;
 }
 
-const CORNER_MAP = { sharp: '0px', soft: '8px', round: '24px' } as const;
+// Large continuous radii in the Apple style; inner elements derive concentric radii from it.
+const CORNER_MAP = { sharp: '0px', soft: '22px', round: '32px' } as const;
 
 /* ── apply appearance CSS variables ── */
 
@@ -114,13 +133,13 @@ function applyAppearance(resolved: ResolvedTheme) {
   const surface = s.panelBgColor || d.surface;
   root.setProperty('--surface', surface);
 
-  // Modal surface (always full opacity, uses panelBgColor)
+  // Modal surface: translucent glass tinted with panelBgColor
   const [sr, sg, sb] = hexToRgb(surface);
-  root.setProperty('--surface-alpha', `rgba(${sr}, ${sg}, ${sb}, 1)`);
+  root.setProperty('--surface-alpha', `rgba(${sr}, ${sg}, ${sb}, ${MODAL_GLASS_ALPHA})`);
 
-  // Side panel background (same panelBgColor but with panelOpacity)
-  const alpha = s.panelOpacity / 100;
-  root.setProperty('--side-panel-bg', `rgba(${sr}, ${sg}, ${sb}, ${alpha})`);
+  // Side panel / floating controls glass (same tint, strength from panelOpacity)
+  const alpha = (s.panelOpacity / 100) * PANEL_GLASS_MAX_ALPHA;
+  root.setProperty('--side-panel-bg', `rgba(${sr}, ${sg}, ${sb}, ${alpha.toFixed(3)})`);
 
   // Panel dots
   if (s.panelDots) {
@@ -133,8 +152,8 @@ function applyAppearance(resolved: ResolvedTheme) {
   }
 
   // Backdrop
-  root.setProperty('--backdrop-bg', s.backdropObscure ? 'rgba(0,0,0,0.5)' : 'transparent');
-  root.setProperty('--backdrop-blur', s.backdropBlur ? 'blur(4px)' : 'none');
+  root.setProperty('--backdrop-bg', s.backdropObscure ? d.backdrop : 'transparent');
+  root.setProperty('--backdrop-blur', s.backdropBlur ? 'blur(10px)' : 'none');
 
   // Borders — --border/--border2 always available for inputs/sliders;
   // --panel-border controls panel/card/modal borders separately
@@ -144,10 +163,10 @@ function applyAppearance(resolved: ResolvedTheme) {
     root.setProperty('--panel-border', 'transparent');
     root.setProperty('--panel-border-width', '0px');
   } else if (s.borderStyle === 'large') {
-    root.setProperty('--panel-border', d.border);
+    root.setProperty('--panel-border', d.glassEdgeStrong);
     root.setProperty('--panel-border-width', '2px');
   } else {
-    root.setProperty('--panel-border', d.border);
+    root.setProperty('--panel-border', d.glassEdge);
     root.setProperty('--panel-border-width', '1px');
   }
 

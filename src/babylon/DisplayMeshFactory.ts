@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { icons } from 'lucide-react';
 import type { DisplayAnimation, DisplayConfig, HAState } from '../types';
 import type { Observer } from '@babylonjs/core';
+import { CANVAS_FONT } from './fonts';
 
 export interface DisplayMeshEntry {
   plane: Mesh;
@@ -61,7 +62,7 @@ function measureTextureSize(
     const fs = src.fontSize ?? defaultFontSize;
     const fw = src.fontWeight ?? 'bold';
     const text = mockTexts[i] ?? '—';
-    measure.font = `${fw} ${fs}px "DM Mono", monospace`;
+    measure.font = `${fw} ${fs}px ${CANVAS_FONT}`;
     const w = measure.measureText(text).width;
     if (w > maxTextWidth) maxTextWidth = w;
     totalH += fs * LINE_SPACING;
@@ -338,7 +339,7 @@ export function updateDisplayTexture(
     if (it.icon) {
       drawIcon(it.icon, x, y, it.color, it.fontSize);
     } else {
-      ctx.font = `${it.fontWeight} ${it.fontSize}px "DM Mono", monospace`;
+      ctx.font = `${it.fontWeight} ${it.fontSize}px ${CANVAS_FONT}`;
       drawText(it.text, x, y, it.color);
     }
   };
@@ -347,7 +348,7 @@ export function updateDisplayTexture(
   const itemX = (it: SourceRenderInfo) => it.icon ? texW / 2 : textX;
 
   if (items.length === 0) {
-    ctx.font = `${defaultFontWeight} ${defaultFontSize}px "DM Mono", monospace`;
+    ctx.font = `${defaultFontWeight} ${defaultFontSize}px ${CANVAS_FONT}`;
     drawText('—', textX, texH / 2, defaultColor);
   } else if (items.length === 1) {
     const it = items[0];

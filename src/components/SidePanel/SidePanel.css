@@ -1,17 +1,23 @@
-/* === Desktop: left side panel (frosted glass) === */
+/* === Desktop: floating Liquid Glass sidebar ===
+ * .side-panel is a transparent layout box (width = panelSize) so the canvas
+ * offset maths in Dashboard stay unchanged; the glass lives on .side-panel-inner,
+ * inset from the window edges. */
 .side-panel {
   height: 100%;
   flex-shrink: 0;
-  background-color: var(--side-panel-bg);
-  background-image: var(--panel-dots);
-  background-size: var(--panel-dots-size);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  border-right: var(--panel-border-width) solid color-mix(in srgb, var(--panel-border) 30%, transparent);
   display: flex;
   flex-direction: row;
   position: relative;
   z-index: 2;
+  padding: 12px 0 12px 12px;
+  box-sizing: border-box;
+  animation: side-panel-in 0.5s var(--ease-out);
+  transition: transform 0.35s var(--ease-out);
+}
+
+@keyframes side-panel-in {
+  from { opacity: 0; transform: translateX(-16px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
 }
 
 .side-panel-inner {
@@ -24,6 +30,27 @@
   flex-direction: column;
   user-select: none;
   -webkit-user-select: none;
+  background-color: var(--side-panel-bg);
+  background-image: var(--panel-dots);
+  background-size: var(--panel-dots-size);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  border: var(--panel-border-width) solid var(--panel-border);
+  border-radius: var(--corner-radius);
+  box-shadow: var(--glass-shadow);
+  transition: opacity 0.3s var(--ease-out);
+}
+
+/* Dragged past the minimum size: the panel follows the pointer out of view and fades;
+   releasing past the threshold collapses, otherwise it springs back */
+.side-panel.collapsing {
+  transition: none;
+  transform: translateX(calc(-1 * var(--collapse-offset)));
+}
+
+.side-panel.collapsing .side-panel-inner {
+  transition: none;
+  opacity: calc(1 - 0.6 * var(--collapse-progress));
 }
 
 .side-panel-content {
@@ -32,18 +59,20 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
 }
 
 .side-panel-content::-webkit-scrollbar {
   display: none;
 }
 
-/* Drag handle — desktop: vertical bar on right edge */
+/* Drag handle — desktop: grabber pill on the glass's right edge */
 .side-panel-handle {
   position: absolute;
-  right: -6px;
+  right: -8px;
   top: 0;
-  width: 12px;
+  width: 16px;
   height: 100%;
   cursor: col-resize;
   z-index: 10;
@@ -53,145 +82,224 @@
 }
 
 .side-panel-handle-bar {
-  width: 3px;
-  height: 40px;
-  border-radius: 2px;
-  background: var(--border2);
-  transition: background 0.15s;
+  width: 5px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  opacity: 0;
+  transition: opacity 0.2s, background 0.2s, height 0.25s var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .side-panel:hover .side-panel-handle-bar {
+    opacity: 1;
+  }
+
   .side-panel-handle:hover .side-panel-handle-bar {
     background: var(--accent);
+    height: 64px;
   }
 }
 
-/* === Mobile: bottom panel === */
+/* === Mobile: floating bottom sheet === */
 @media (max-width: 768px) {
   .side-panel {
     width: 100% !important;
     height: var(--panel-size);
-    border-right: none;
-    border-top: var(--panel-border-width) solid color-mix(in srgb, var(--panel-border) 30%, transparent);
+    padding: 0 10px max(10px, env(safe-area-inset-bottom)) 10px;
     flex-direction: column;
+    animation-name: side-panel-in-mobile;
+  }
+
+  @keyframes side-panel-in-mobile {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: none; }
   }
 
   .side-panel-handle {
     position: absolute;
-    top: -6px;
+    top: -2px;
     left: 0;
     right: auto;
     width: 100%;
-    height: 12px;
+    height: 16px;
     cursor: row-resize;
   }
 
+  .side-panel.collapsing {
+    transform: translateY(var(--collapse-offset));
+  }
+
+  /* iOS sheet grabber: always visible on touch */
   .side-panel-handle-bar {
-    width: 40px;
-    height: 3px;
+    width: 36px;
+    height: 5px;
+    opacity: 1;
+    transition: opacity 0.2s, background 0.2s, width 0.25s var(--ease-out);
   }
 }
 
-/* === Common styles === */
+/* Bottom-sheet grabber hovered with a mouse (narrow desktop window): grow sideways, not up */
+@media (max-width: 768px) and (hover: hover) and (pointer: fine) {
+  .side-panel-handle:hover .side-panel-handle-bar {
+    width: 56px;
+    height: 5px;
+  }
+}
+
+/* === Panel buttons (capsules) === */
+
+.side-panel-settings-btn,
+.side-panel-exit-sim-btn,
+.side-panel-add-btn,
+.side-panel-done-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s var(--ease-out), opacity 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Keep footer actions at the bottom of the glass */
+.side-panel-content > button:first-of-type {
+  margin-top: auto;
+}
+
+.side-panel-settings-btn:active,
+.side-panel-exit-sim-btn:active,
+.side-panel-add-btn:active,
+.side-panel-done-btn:active {
+  transform: scale(0.97);
+}
 
 .side-panel-settings-btn {
-  margin-top: 8px;
-  padding: 8px 0;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--muted);
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  cursor: pointer;
-  transition: all 0.15s;
-  width: 100%;
+  background: var(--fill);
+  color: var(--text);
+}
+
+.side-panel-exit-sim-btn {
+  background: color-mix(in srgb, var(--orange) 16%, transparent);
+  /* Nudged toward the text color so orange stays legible on light glass */
+  color: color-mix(in srgb, var(--orange) 80%, var(--text));
+}
+
+.side-panel-add-btn {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.side-panel-done-btn {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .side-panel-settings-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent);
+    background: var(--fill-strong);
   }
-}
 
-.side-panel-exit-sim-btn {
-  margin-top: 8px;
-  padding: 8px 0;
-  background: none;
-  border: 1px solid var(--orange);
-  border-radius: 4px;
-  color: var(--orange);
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  cursor: pointer;
-  transition: all 0.15s;
-  width: 100%;
-}
-
-@media (hover: hover) and (pointer: fine) {
   .side-panel-exit-sim-btn:hover {
-    background: rgba(251, 146, 60, 0.1);
+    background: color-mix(in srgb, var(--orange) 24%, transparent);
   }
-}
 
-.side-panel-add-btn {
-  margin-top: 8px;
-  padding: 8px 0;
-  background: none;
-  border: 1px dashed var(--accent);
-  border-radius: 4px;
-  color: var(--accent);
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  cursor: pointer;
-  transition: all 0.15s;
-  width: 100%;
-}
-
-@media (hover: hover) and (pointer: fine) {
   .side-panel-add-btn:hover {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .side-panel-done-btn:hover {
+    opacity: 0.88;
   }
 }
 
-.side-panel-done-btn {
-  margin-top: 8px;
-  padding: 8px 0;
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  color: var(--bg);
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
+/* === Floating controls (side panel hidden because it has no cards) === */
+.side-panel-floating {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: floating-in 0.45s var(--ease-out);
+}
+
+@keyframes floating-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+.floating-restore-btn,
+.floating-settings-btn,
+.floating-exit-sim-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 46px;
+  border-radius: 999px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   cursor: pointer;
-  transition: all 0.15s;
-  width: 100%;
+  transition: transform 0.25s var(--ease-out), background 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.floating-restore-btn,
+.floating-settings-btn {
+  width: 46px;
+  padding: 0;
+}
+
+/* Restore icon follows the panel's side: left sidebar on desktop, bottom sheet on mobile */
+.restore-icon-mobile { display: none; }
+
+@media (max-width: 768px) {
+  .restore-icon-desktop { display: none; }
+  .restore-icon-mobile { display: block; }
+}
+
+.floating-exit-sim-btn {
+  padding: 0 18px;
+  color: color-mix(in srgb, var(--orange) 80%, var(--text));
+}
+
+.floating-restore-btn:active,
+.floating-settings-btn:active,
+.floating-exit-sim-btn:active {
+  transform: scale(0.94);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .side-panel-done-btn:hover {
-    opacity: 0.85;
+  .floating-restore-btn:hover,
+  .floating-settings-btn:hover,
+  .floating-exit-sim-btn:hover {
+    transform: scale(1.04);
+  }
+
+  .floating-settings-btn:hover svg {
+    transform: rotate(45deg);
   }
 }
 
-.side-panel-inner::-webkit-scrollbar {
-  width: 4px;
+.floating-settings-btn svg {
+  transition: transform 0.4s var(--ease-out);
 }
-
-.side-panel-inner::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.side-panel-inner::-webkit-scrollbar-thumb {
-  background: var(--border2);
-  border-radius: 2px;
-}
-
 
 /* Override react-grid-layout defaults */
 .side-panel-grid {
@@ -199,30 +307,37 @@
 }
 
 .side-panel-grid .react-grid-item {
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out);
   padding: 1px;
+}
+
+.side-panel-grid .react-grid-item.react-grid-placeholder {
+  background: var(--accent);
+  opacity: 0.18;
+  border-radius: var(--card-radius);
 }
 
 .side-panel-grid .react-grid-item > .react-resizable-handle {
   background: none;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   opacity: 1;
 }
 
 .side-panel-grid .react-grid-item > .react-resizable-handle::after {
   content: '';
   position: absolute;
-  right: 3px;
-  bottom: 3px;
-  width: 6px;
-  height: 6px;
+  right: 4px;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
   border-right: 2px solid var(--accent);
   border-bottom: 2px solid var(--accent);
-  opacity: 0.5;
+  border-bottom-right-radius: 3px;
+  opacity: 0.6;
 }
 
-/* Card type specific styles */
+/* === Cards (Apple widget style) === */
 
 /* Script card — full-area button, icon on top, label below */
 .script-card {
@@ -233,24 +348,27 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: color-mix(in srgb, var(--surface) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 20%, transparent);
-  border-radius: 6px;
+  background: var(--card-bg);
+  border: none;
+  border-radius: var(--card-radius);
   color: var(--accent);
-  font-family: 'DM Mono', monospace;
-  font-size: 11px;
+  font-family: var(--font);
+  font-size: 12px;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.2s, transform 0.2s var(--ease-out);
   padding: 8px;
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
   outline: none;
 }
 
+.script-card:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .script-card:hover:not(:disabled) {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--card-bg));
   }
 }
 
@@ -294,8 +412,9 @@
 }
 
 .script-card-label {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   text-align: center;
 }
@@ -309,9 +428,9 @@
   justify-content: center;
   position: relative;
   overflow: hidden;
-  background: color-mix(in srgb, var(--surface) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 20%, transparent);
-  border-radius: 6px;
+  background: var(--card-bg);
+  border: none;
+  border-radius: var(--card-radius);
   padding: 8px;
   box-sizing: border-box;
 }
@@ -323,34 +442,38 @@
   align-items: center;
   justify-content: center;
   color: var(--accent);
-  opacity: 0.25;
+  opacity: 0.16;
   pointer-events: none;
 }
 
 .indicator-card-value {
   position: relative;
-  font-size: 24px;
-  font-weight: 400;
+  font-family: var(--font-rounded);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   line-height: 1;
 }
 
 .indicator-card-unit {
-  font-size: 11px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
   margin-left: 2px;
 }
 
 .indicator-card-title {
   position: absolute;
-  bottom: 4px;
+  bottom: 6px;
   left: 0;
   right: 0;
   text-align: center;
-  font-family: 'DM Mono', monospace;
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
   color: var(--muted);
   pointer-events: none;
 }
@@ -362,7 +485,7 @@
 
 .graph-card-loading,
 .graph-card-error {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 

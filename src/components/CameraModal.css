@@ -8,9 +8,9 @@
   margin-top: 4px;
   aspect-ratio: 16 / 9;
   width: 100%;
-  background: #0b0e13;
-  border: 1px solid var(--border, #334155);
-  border-radius: 10px;
+  background: #000000;
+  border: none;
+  border-radius: var(--card-radius);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -39,7 +39,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   background: rgba(15, 23, 42, 0.7);
-  color: #cbd5e1;
+  color: var(--text);
   backdrop-filter: blur(4px);
 }
 
@@ -76,7 +76,7 @@
   width: 34px;
   height: 34px;
   border: 3px solid rgba(148, 163, 184, 0.25);
-  border-top-color: #60a5fa;
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: camera-spin 0.8s linear infinite;
 }

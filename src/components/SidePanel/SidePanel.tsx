@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
+import { Settings, Plus, LogOut, PanelLeftOpen, PanelBottomOpen } from 'lucide-react';
 import type { SidePanelConfig, SidePanelCard, HAState, CardLayout } from '../../types';
 import type { HALike } from '../../services/haWebSocket';
 import CardGrid from './CardGrid';
@@ -13,6 +14,10 @@ interface Props {
   panelSize: number;
   /** Called while dragging the resize handle. */
   onPanelResize: (size: number) => void;
+  /** Panel folded away into a small restore button (still shown in edit mode). */
+  collapsed?: boolean;
+  /** Dragging past the minimum size collapses; the restore button expands. */
+  onCollapsedChange?: (collapsed: boolean) => void;
   editMode?: boolean;
   onEditDone?: () => void;
   onLayoutChange?: (layouts: Record<string, CardLayout>) => void;
@@ -24,23 +29,40 @@ interface Props {
   onExitSimulation?: () => void;
 }
 
-const PANEL_PADDING = 24; // 12px each side
+/** Glass inset from the window edge + inner padding + border, used until the first measurement. */
+const PANEL_CHROME = 38;
+const MIN_SIZE_DESKTOP = 350;
+const MIN_SIZE_MOBILE = 120;
+/** Size used when reopening a panel that was already at its minimum before being collapsed. */
+const DEFAULT_SIZE_DESKTOP = 350;
+const DEFAULT_SIZE_MOBILE = 280;
+/** How far past the minimum size the handle must be dragged for release to collapse the panel. */
+const COLLAPSE_OVERDRAG = 40;
 
-export default function SidePanel({ config, ha, cardStates, onSettingsOpen, panelSize, onPanelResize, editMode, onEditDone, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete, onCardAdd, onExitSimulation }: Props) {
+export default function SidePanel({ config, ha, cardStates, onSettingsOpen, panelSize, onPanelResize, collapsed, onCollapsedChange, editMode, onEditDone, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete, onCardAdd, onExitSimulation }: Props) {
   const innerRef = useRef<HTMLDivElement>(null);
-  const gridWidth = panelSize - PANEL_PADDING;
-  const [gridHeight, setGridHeight] = useState(200);
+  const [gridSize, setGridSize] = useState({ width: panelSize - PANEL_CHROME, height: 200 });
   const dragging = useRef(false);
+  /** Pixels dragged past the minimum size; the glass follows the pointer out of view. */
+  const [overdrag, setOverdrag] = useState(0);
+  // An empty panel is just chrome around a Settings button: hide it and float the controls instead.
+  const hasCards = !!config && config.cards.length > 0;
+  const visible = (hasCards && !collapsed) || !!editMode;
+  // Edit mode needs the panel open; an empty panel is already hidden.
+  const canCollapse = hasCards && !editMode;
 
   useEffect(() => {
     const el = innerRef.current;
     if (!el) return;
+    // Measure the real content box so the grid follows the glass inset and padding.
     const observer = new ResizeObserver(entries => {
-      for (const entry of entries) setGridHeight(entry.contentRect.height);
+      for (const entry of entries) {
+        setGridSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+      }
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [visible]);
 
   // Detect mobile layout (matches CSS media query)
   const isMobile = useCallback(() => window.matchMedia('(max-width: 768px)').matches, []);
@@ -51,21 +73,30 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
     const startSize = panelSize;
     const mobile = isMobile();
 
+    const minSize = mobile ? MIN_SIZE_MOBILE : MIN_SIZE_DESKTOP;
+    const maxSize = mobile ? window.innerHeight * 0.7 : window.innerWidth * 0.5;
+    let over = 0;
+
     const onMove = (clientX: number, clientY: number) => {
       if (!dragging.current) return;
-      if (mobile) {
-        // Dragging up = larger panel (startY is at bottom edge going up)
-        const newSize = startSize + (startY - clientY);
-        onPanelResize(Math.max(120, Math.min(newSize, window.innerHeight * 0.7)));
-      } else {
-        // Dragging right = larger panel
-        const newSize = startSize + (clientX - startX);
-        onPanelResize(Math.max(350, Math.min(newSize, window.innerWidth * 0.5)));
-      }
+      // Mobile: dragging up grows the bottom sheet. Desktop: dragging right grows the sidebar.
+      const newSize = mobile ? startSize + (startY - clientY) : startSize + (clientX - startX);
+      onPanelResize(Math.max(minSize, Math.min(newSize, maxSize)));
+      // Below the minimum the panel stops shrinking and slides out with the pointer instead,
+      // like dismissing an iOS sheet.
+      over = canCollapse ? Math.max(0, minSize - newSize) : 0;
+      setOverdrag(over);
     };
 
     const onEnd = () => {
       dragging.current = false;
+      setOverdrag(0);
+      if (over >= COLLAPSE_OVERDRAG) {
+        // The drag clamped the size to the minimum; reopen at the size it had before instead.
+        const defaultSize = mobile ? DEFAULT_SIZE_MOBILE : DEFAULT_SIZE_DESKTOP;
+        onPanelResize(startSize > minSize + COLLAPSE_OVERDRAG ? startSize : Math.max(defaultSize, minSize));
+        onCollapsedChange?.(true);
+      }
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', onEnd);
       document.removeEventListener('touchmove', handleTouchMove);
@@ -85,7 +116,7 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
     document.addEventListener('touchend', onEnd);
     document.body.style.cursor = mobile ? 'row-resize' : 'col-resize';
     document.body.style.userSelect = 'none';
-  }, [panelSize, onPanelResize, isMobile]);
+  }, [panelSize, onPanelResize, onCollapsedChange, canCollapse, isMobile]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -98,17 +129,53 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
     }
   }, [onDragStart]);
 
+  if (!visible) {
+    return (
+      <div className="side-panel-floating">
+        {hasCards && collapsed && (
+          <button
+            className="floating-restore-btn glass"
+            onClick={() => onCollapsedChange?.(false)}
+            aria-label="Show panel"
+            title="Show panel"
+          >
+            <PanelLeftOpen className="restore-icon-desktop" size={20} strokeWidth={1.75} />
+            <PanelBottomOpen className="restore-icon-mobile" size={20} strokeWidth={1.75} />
+          </button>
+        )}
+        {onSettingsOpen && (
+          <button className="floating-settings-btn glass" onClick={onSettingsOpen} aria-label="Settings" title="Settings">
+            <Settings size={20} strokeWidth={1.75} />
+          </button>
+        )}
+        {onExitSimulation && (
+          <button className="floating-exit-sim-btn glass" onClick={onExitSimulation}>
+            <LogOut size={15} strokeWidth={2} />
+            Exit Simulation
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="side-panel" style={{ width: `${panelSize}px` }}>
+    <div
+      className={`side-panel${overdrag > 0 ? ' collapsing' : ''}`}
+      style={{
+        width: `${panelSize}px`,
+        '--collapse-offset': `${overdrag}px`,
+        '--collapse-progress': Math.min(1, overdrag / COLLAPSE_OVERDRAG),
+      } as React.CSSProperties}
+    >
       <div className="side-panel-inner" ref={innerRef}>
         <div className="side-panel-content">
-          {config && config.cards.length > 0 && (
+          {config && hasCards && (
             <CardGrid
               config={config}
               ha={ha}
               cardStates={cardStates}
-              width={gridWidth}
-              height={gridHeight}
+              width={gridSize.width}
+              height={gridSize.height}
               editMode={editMode}
               onLayoutChange={onLayoutChange}
               onSetTemperature={onSetTemperature}
@@ -120,7 +187,8 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
           {editMode ? (
             <>
               <button className="side-panel-add-btn" onClick={onCardAdd}>
-                + Add Card
+                <Plus size={15} strokeWidth={2} />
+                Add Card
               </button>
               <button className="side-panel-done-btn" onClick={onEditDone}>
                 Done
@@ -130,11 +198,13 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
             <>
               {onSettingsOpen && (
                 <button className="side-panel-settings-btn" onClick={onSettingsOpen}>
-                  &#9881; Settings
+                  <Settings size={15} strokeWidth={1.75} />
+                  Settings
                 </button>
               )}
               {onExitSimulation && (
                 <button className="side-panel-exit-sim-btn" onClick={onExitSimulation}>
+                  <LogOut size={15} strokeWidth={2} />
                   Exit Simulation
                 </button>
               )}

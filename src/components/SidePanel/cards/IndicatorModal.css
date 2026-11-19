@@ -1,7 +1,10 @@
 .indicator-modal {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background-color: var(--surface-alpha);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  border: var(--panel-border-width) solid var(--panel-border);
+  border-radius: var(--corner-radius);
+  box-shadow: var(--glass-shadow);
   width: 320px;
   max-height: 85vh;
   overflow-y: auto;
@@ -12,8 +15,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
+  padding: 18px 18px 8px 20px;
 }
 
 .im-title {
@@ -23,10 +25,11 @@
 }
 
 .im-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -35,14 +38,16 @@
 
 .im-name {
   color: var(--text);
-  font-size: 12px;
-  letter-spacing: 0.05em;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .im-value-inline {
   color: var(--muted);
-  font-size: 10px;
-  margin-top: 2px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
 }
 
 .im-unit {
@@ -52,7 +57,7 @@
 
 /* Body */
 .im-body {
-  padding: 16px 20px;
+  padding: 12px 20px 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -66,17 +71,16 @@
 
 .im-label {
   color: var(--muted);
-  font-size: 10px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* Graph */
 .im-graph {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px;
+  background: var(--card-bg);
+  border: none;
+  border-radius: var(--card-radius);
+  padding: 6px;
   min-height: 100px;
   display: flex;
   align-items: center;
@@ -89,39 +93,47 @@
 
 .im-graph-msg {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 /* Period buttons */
 .im-periods {
   display: flex;
-  gap: 4px;
+  gap: 2px;
+  padding: 2px;
+  background: var(--fill);
+  border-radius: 9px;
 }
 
 .im-period-btn {
   flex: 1;
-  padding: 5px 0;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 10px;
+  padding: 6px 0;
+  background: none;
+  border: none;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.15s;
-  letter-spacing: 0.05em;
+  transition: background 0.25s var(--ease-out), box-shadow 0.25s;
 }
 
 .im-period-btn.active {
-  background: var(--accent);
-  color: var(--bg);
-  border-color: var(--accent);
+  background: #636366;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="light"] .im-period-btn.active {
+  background: #ffffff;
+  color: var(--text);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .im-period-btn:not(.active):hover {
-    border-color: var(--accent);
-    color: var(--text);
+    background: var(--fill);
   }
 }
 

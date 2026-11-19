@@ -10,6 +10,7 @@ import {
   type LinesMesh,
   type Observer,
 } from '@babylonjs/core';
+import { CANVAS_FONT, CANVAS_FONT_ROUNDED } from './fonts';
 import type { HAState, RoomSensorConfig } from '../types';
 import { numericState, temperatureRgb, temperatureUnit } from '../utils/roomSensor';
 
@@ -85,41 +86,41 @@ function drawLabel(
   const ctx = entry.labelTex.getContext() as CanvasRenderingContext2D;
   ctx.clearRect(0, 0, TEX_W, TEX_H);
 
-  // Pill background with a temperature-colored rim
+  // Glass-like pill: dark translucent fill, thin temperature-colored rim
   const pad = 10;
-  roundRect(ctx, pad, pad, TEX_W - pad * 2, TEX_H - pad * 2, 56);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+  roundRect(ctx, pad, pad, TEX_W - pad * 2, TEX_H - pad * 2, 64);
+  ctx.fillStyle = 'rgba(28, 28, 30, 0.84)';
   ctx.fill();
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 5;
   ctx.strokeStyle = accent;
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
-  ctx.font = '600 42px "DM Sans", system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(235, 235, 245, 0.72)';
+  ctx.font = `600 40px ${CANVAS_FONT}`;
   ctx.fillText(name.length > 22 ? `${name.slice(0, 21)}…` : name, TEX_W / 2, 62, TEX_W - 80);
 
   const hasHumidity = humidity !== null;
   const tempY = hasHumidity ? 132 : 150;
   ctx.fillStyle = accent;
-  ctx.font = 'bold 92px "DM Mono", monospace';
+  ctx.font = `700 92px ${CANVAS_FONT_ROUNDED}`;
   const valueW = ctx.measureText(tempText).width;
-  ctx.font = '600 44px "DM Mono", monospace';
+  ctx.font = `600 44px ${CANVAS_FONT_ROUNDED}`;
   const unitW = temp === null ? 0 : ctx.measureText(unit).width + 6;
   const startX = TEX_W / 2 - (valueW + unitW) / 2;
   ctx.textAlign = 'left';
-  ctx.font = 'bold 92px "DM Mono", monospace';
+  ctx.font = `700 92px ${CANVAS_FONT_ROUNDED}`;
   ctx.fillText(tempText, startX, tempY);
   if (temp !== null) {
-    ctx.font = '600 44px "DM Mono", monospace';
+    ctx.font = `600 44px ${CANVAS_FONT_ROUNDED}`;
     ctx.fillText(unit, startX + valueW + 6, tempY - 18);
   }
 
   if (hasHumidity) {
-    ctx.fillStyle = 'rgba(125, 211, 252, 0.95)';
-    ctx.font = '600 34px "DM Mono", monospace';
+    ctx.fillStyle = 'rgba(100, 210, 255, 0.95)';
+    ctx.font = `600 34px ${CANVAS_FONT}`;
     const text = `${Math.round(humidity)} %`;
     const w = ctx.measureText(text).width;
     const x = TEX_W / 2 - (w + 30) / 2;

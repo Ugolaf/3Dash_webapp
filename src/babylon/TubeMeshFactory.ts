@@ -16,6 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { icons } from 'lucide-react';
 import type { TubeConfig, TubeInputUnit } from '../types';
 import { GRID_RADIUS } from './GroundGrid';
+import { CANVAS_FONT, CANVAS_FONT_ROUNDED } from './fonts';
 
 // --- Types ---
 
@@ -645,7 +646,7 @@ function renderLabel(entry: TubeLabelEntry, value: string, unit: string): void {
 
   const isLight = entry.theme === 'light';
   // Light theme: lighter pill, darker text | Dark theme: dark pill, bright text
-  const pillColor = isLight ? 'rgba(240, 242, 245, 0.9)' : 'rgba(10, 14, 26, 0.85)';
+  const pillColor = isLight ? 'rgba(255, 255, 255, 0.86)' : 'rgba(28, 28, 30, 0.82)';
   const textColor = entry.color;
   const iconColor = entry.color;
 
@@ -654,10 +655,10 @@ function renderLabel(entry: TubeLabelEntry, value: string, unit: string): void {
   const iconSize = valueFontSize;
   const iconGap = 6;
 
-  ctx.font = `bold ${valueFontSize}px DM Mono, monospace`;
+  ctx.font = `600 ${valueFontSize}px ${CANVAS_FONT_ROUNDED}`;
   const valueMetrics = ctx.measureText(value);
 
-  ctx.font = `${unitFontSize}px DM Mono, monospace`;
+  ctx.font = `500 ${unitFontSize}px ${CANVAS_FONT}`;
   const unitMetrics = ctx.measureText(unit);
 
   const hasIcon = !!entry.icon;
@@ -702,11 +703,11 @@ function renderLabel(entry: TubeLabelEntry, value: string, unit: string): void {
     startX += iconSpace;
   }
 
-  ctx.font = `bold ${valueFontSize}px DM Mono, monospace`;
+  ctx.font = `600 ${valueFontSize}px ${CANVAS_FONT_ROUNDED}`;
   ctx.fillStyle = textColor;
   ctx.fillText(value, startX, baselineY);
 
-  ctx.font = `${unitFontSize}px DM Mono, monospace`;
+  ctx.font = `500 ${unitFontSize}px ${CANVAS_FONT}`;
   ctx.fillStyle = textColor;
   ctx.fillText(unit, startX + valueMetrics.width + 6, baselineY);
 

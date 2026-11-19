@@ -55,8 +55,8 @@ export function syncGridColors(scene: Scene): void {
   // Determine if dark or light theme based on luminance
   const lum = bg.r * 0.299 + bg.g * 0.587 + bg.b * 0.114;
   gridMat.lineColor = lum < 0.5
-    ? new Color3(0.2, 0.25, 0.35)   // subtle lines on dark bg
-    : new Color3(0.75, 0.78, 0.82); // subtle lines on light bg
+    ? new Color3(0.24, 0.24, 0.27)  // subtle neutral lines on dark bg
+    : new Color3(0.78, 0.78, 0.8);  // subtle neutral lines on light bg
 }
 
 /**

@@ -36,7 +36,7 @@
 }
 
 .entity-picker-id {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font);
   font-size: 11px;
   color: var(--text);
 }
@@ -46,7 +46,7 @@
 }
 
 .entity-picker-name {
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font);
   font-size: 10px;
   color: var(--muted);
 }

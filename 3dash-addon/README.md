@@ -27,7 +27,7 @@ Your browser may show a certificate warning on first visit -- this is normal (se
 - Wall displays with live sensor data
 - Animated network throughput tubes
 - Real-time sun positioning and weather effects
-- Configurable side panel with scripts, indicators, and graphs
+- Configurable side panel with scripts, indicators, and graphs (hidden while empty)
 - Built-in config editor and onboarding wizard
 - Backup and restore
 - Dark and light themes

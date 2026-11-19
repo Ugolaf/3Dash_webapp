@@ -634,6 +634,7 @@ export const SIMULATION_SETTINGS: AppSettings = {
   },
   misc: {
     panelRatio: null,
+    panelCollapsed: false,
   },
 };
 

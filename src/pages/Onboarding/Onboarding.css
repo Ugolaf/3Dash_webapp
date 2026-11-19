@@ -152,35 +152,40 @@
 }
 
 .onboarding-btn {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--muted);
-  font-family: 'DM Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  padding: 8px 20px;
+  background: var(--fill);
+  border: none;
+  border-radius: 999px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  min-height: 44px;
+  padding: 0 22px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background 0.2s, filter 0.2s, transform 0.2s var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .onboarding-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent);
+    background: var(--fill-strong);
   }
+}
+
+.onboarding-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .onboarding-btn.primary {
   background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .onboarding-btn.primary:hover {
-    filter: brightness(1.15);
-    color: var(--bg);
+    background: var(--accent);
+    filter: brightness(1.1);
   }
 }
 
@@ -190,19 +195,18 @@
 }
 
 .onboarding-btn.simulation {
-  background: rgba(251, 146, 60, 0.1);
-  border-color: var(--orange);
-  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 16%, transparent);
+  color: color-mix(in srgb, var(--orange) 80%, var(--text));
 }
 
 .onboarding-btn.import {
-  border-color: var(--border2);
+  background: transparent;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .onboarding-btn.danger {
-  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
   color: var(--red);
 }
 
@@ -216,24 +220,24 @@
 .onboarding-label {
   font-size: 9px;
   text-transform: uppercase;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.06em;
   color: var(--muted);
 }
 
 .onboarding-input {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  background: var(--fill);
+  border: none;
+  border-radius: 10px;
   color: var(--text);
-  font-family: 'DM Mono', monospace;
-  font-size: 12px;
-  padding: 10px 12px;
+  font-family: var(--font);
+  font-size: 15px;
+  padding: 11px 14px;
   outline: none;
-  transition: border-color 0.15s;
+  transition: box-shadow 0.2s;
 }
 
 .onboarding-input:focus {
-  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .onboarding-input::placeholder {
@@ -291,7 +295,7 @@
 .onboarding-upload:hover,
 .onboarding-upload.drag-over {
   border-color: var(--accent);
-  background: rgba(56, 189, 248, 0.04);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
 }
 
 .onboarding-upload.has-file {
@@ -341,7 +345,7 @@
 .onboarding-tips-title {
   font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.06em;
   color: var(--accent);
   margin-bottom: 8px;
 }

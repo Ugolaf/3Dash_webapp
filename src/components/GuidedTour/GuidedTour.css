@@ -90,7 +90,7 @@
 .tour-tooltip-counter {
   font-size: 10px;
   color: var(--muted);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.03em;
 }
 
 .tour-tooltip-actions {
@@ -103,9 +103,9 @@
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--muted);
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font);
   font-size: 10px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.03em;
   padding: 5px 12px;
   cursor: pointer;
   transition: all 0.15s;
@@ -195,7 +195,7 @@
   border-radius: 3px;
   padding: 1px 6px;
   font-size: 10px;
-  font-family: 'DM Mono', monospace;
+  font-family: var(--font);
   color: var(--text);
   margin: 0 2px;
 }

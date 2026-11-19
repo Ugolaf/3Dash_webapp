@@ -155,8 +155,8 @@ export default function LightModal({
             <div
               className="modal-bulb-icon"
               style={{
-                background: isOn ? 'rgba(251,191,36,0.15)' : 'transparent',
-                borderColor: isOn ? '#fbbf24' : '#334155',
+                background: isOn ? 'rgba(255, 214, 10, 0.18)' : 'var(--fill)',
+                borderColor: isOn ? 'rgba(255, 214, 10, 0.6)' : 'transparent',
               }}
             >
               &#128161;

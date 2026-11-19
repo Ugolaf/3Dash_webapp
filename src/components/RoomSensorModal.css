@@ -7,8 +7,10 @@
 }
 
 .room-sensor-temp {
-  font-size: 44px;
-  font-weight: 300;
+  font-family: var(--font-rounded);
+  font-size: 48px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -16,7 +18,7 @@
 .room-sensor-temp span {
   font-size: 18px;
   margin-left: 3px;
-  color: #94a3b8;
+  color: var(--muted);
   vertical-align: top;
 }
 
@@ -37,7 +39,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #7dd3fc;
+  color: #64d2ff;
 }
 
 .room-sensor-climate-btn {
@@ -47,15 +49,18 @@
   gap: 8px;
   width: 100%;
   margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  background: rgba(56, 189, 248, 0.08);
-  color: #e2e8f0;
-  font-size: 13px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: none;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s;
 }
 
 .room-sensor-climate-btn:hover {
-  background: rgba(56, 189, 248, 0.16);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }

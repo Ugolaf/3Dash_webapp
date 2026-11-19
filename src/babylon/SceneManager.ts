@@ -49,11 +49,11 @@ export function createScene(
   engine.disableUniformBuffers = true;
 
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.04, 0.055, 0.1, 1);
+  scene.clearColor = new Color4(0.067, 0.067, 0.075, 1);
 
   // Linear fog to fade the ground grid edges into the background
   scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogColor = new Color3(0.04, 0.055, 0.1);
+  scene.fogColor = new Color3(0.067, 0.067, 0.075);
   scene.fogStart = 70;
   scene.fogEnd = 85;
 

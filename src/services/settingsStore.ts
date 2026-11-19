@@ -60,6 +60,8 @@ export interface ControlsSettings {
 
 export interface MiscSettings {
   panelRatio: number | null;
+  /** Side panel folded away into a small restore button. */
+  panelCollapsed: boolean;
 }
 
 /* ── Root interface ── */
@@ -122,6 +124,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   },
   misc: {
     panelRatio: null,
+    panelCollapsed: false,
   },
 };
 

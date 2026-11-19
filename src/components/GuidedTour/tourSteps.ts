@@ -74,14 +74,15 @@ export const dashboardTourSteps: TourStep[] = [
   },
   {
     title: 'Side Panel',
-    body: 'The side panel shows sensor cards, scripts, and graphs. Drag the edge to resize it.',
+    body: 'The side panel shows sensor cards, scripts, and graphs. Drag the edge to resize it. It stays hidden until you add a card.',
     target: '.side-panel',
     spotlightPadding: 0,
   },
   {
     title: 'Settings',
     body: 'Click the gear icon (or press <span class="tour-kbd">S</span>) to access settings: sun position, theme, camera controls, and more.',
-    target: '.side-panel-settings-btn',
+    // The floating button replaces the in-panel one while the side panel is empty
+    target: '.side-panel-settings-btn, .floating-settings-btn',
     spotlightPadding: 4,
   },
   {
