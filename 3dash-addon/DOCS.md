@@ -40,6 +40,10 @@ While adding or editing an item, its form slides over the editor sidebar so the 
 
 To drive several lamps from one click, enable **Multi-part** in the light form and add a part per lamp, then size the hitbox to cover them. Separate Home Assistant entities must first be grouped with a *light group* helper.
 
+## Side panel
+
+The side panel stays hidden until you add a card; a floating **Settings** button takes its place. To fold a panel that has cards, drag its edge past the minimum size: it shrinks to a small button that brings it back on click.
+
 ## SSL / HTTPS
 
 When running behind HTTPS, the add-on automatically uses `wss://` for the WebSocket connection. If you use a self-signed certificate, your browser must trust it for the connection to work.
