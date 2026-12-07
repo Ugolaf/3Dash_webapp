@@ -1,5 +1,5 @@
 import type { IndicatorCard, HAState } from '../../../types';
-import LucideIcon from './LucideIcon';
+import CardIcon from './CardIcon';
 
 interface Props {
   card: IndicatorCard;
@@ -17,7 +17,7 @@ export default function IndicatorCardView({ card, state }: Props) {
     <div className="indicator-card">
       {card.icon && (
         <span className="indicator-card-bg-icon">
-          <LucideIcon name={card.icon} size={64} strokeWidth={2.5} />
+          <CardIcon name={card.icon} size={64} strokeWidth={2.5} />
         </span>
       )}
       <span className="indicator-card-value">

@@ -335,6 +335,10 @@ const SIM_EXTERIOR_COVERS: CoverConfig[] = [
   },
 ];
 
+/** Every demo shutter / light, targeted by the "all" action buttons. */
+const SIM_ALL_COVER_IDS = [...new Set([...SIM_COVERS, ...SIM_EXTERIOR_COVERS].map((c) => c.entityId))];
+const SIM_ALL_LIGHT_IDS = [...new Set([...SIM_LIGHTS, ...SIM_EXTERIOR_LIGHTS].map((l) => l.entityId))];
+
 /**
  * Premade config for simulation mode. Split into two floors that reuse the same
  * demo GLB (modelId "sim") so the multi-floor navigation can be demonstrated:
@@ -551,24 +555,66 @@ export const SIMULATION_CONFIG: AppConfig = {
         period: "24h",
         layout: { x: 0, y: 2, w: 4, h: 3 },
       },
-      // ── Script / action cards ──
+      // ── Action cards ──
       {
-        id: "sim-script-goodnight",
+        id: "sim-action-open-covers",
         type: "script" as const,
-        title: "Good Night",
+        title: "Open shutters",
         showTitle: true,
-        entityId: "script.goodnight",
-        icon: "Moon",
+        entityId: SIM_ALL_COVER_IDS[0],
+        icon: "mdi:window-shutter-open",
+        color: "teal" as const,
+        action: { service: "cover.open_cover", entityIds: SIM_ALL_COVER_IDS },
         layout: { x: 0, y: 5, w: 2, h: 1 },
       },
       {
-        id: "sim-script-movie",
+        id: "sim-action-close-covers",
         type: "script" as const,
-        title: "Movie Mode",
+        title: "Close shutters",
         showTitle: true,
-        entityId: "script.movie_mode",
-        icon: "Clapperboard",
+        entityId: SIM_ALL_COVER_IDS[0],
+        icon: "mdi:window-shutter",
+        color: "indigo" as const,
+        action: { service: "cover.close_cover", entityIds: SIM_ALL_COVER_IDS },
         layout: { x: 2, y: 5, w: 2, h: 1 },
+      },
+      {
+        id: "sim-action-perimeter",
+        type: "script" as const,
+        title: "Perimeter",
+        showTitle: true,
+        entityId: "script.perimeter_alarm_on",
+        icon: "mdi:shield-home-outline",
+        color: "orange" as const,
+        stateEntityId: "input_boolean.perimeter_alarm",
+        activeStates: ["on"],
+        // Long press runs the matching "off" script, like a real setup would.
+        longPressEntityId: "script.perimeter_alarm_off",
+        layout: { x: 0, y: 6, w: 2, h: 1 },
+      },
+      {
+        id: "sim-action-away",
+        type: "script" as const,
+        title: "Away alarm",
+        showTitle: true,
+        entityId: "alarm_control_panel.home",
+        icon: "mdi:shield-lock",
+        color: "red" as const,
+        action: { service: "alarm_control_panel.alarm_arm_away", entityIds: ["alarm_control_panel.home"] },
+        stateEntityId: "alarm_control_panel.home",
+        activeStates: ["armed_away", "arming", "pending", "triggered"],
+        layout: { x: 2, y: 6, w: 2, h: 1 },
+      },
+      {
+        id: "sim-action-lights-off",
+        type: "script" as const,
+        title: "All lights off",
+        showTitle: true,
+        entityId: SIM_ALL_LIGHT_IDS[0],
+        icon: "mdi:lightbulb-group-off",
+        color: "yellow" as const,
+        action: { service: "turn_off", entityIds: SIM_ALL_LIGHT_IDS },
+        layout: { x: 0, y: 7, w: 2, h: 1 },
       },
       // Toggles the demo alarm on/off → scene blinks red while triggered.
       {
@@ -577,8 +623,28 @@ export const SIMULATION_CONFIG: AppConfig = {
         title: "Alarm",
         showTitle: true,
         entityId: "alarm_control_panel.home",
-        icon: "Siren",
-        layout: { x: 0, y: 6, w: 4, h: 1 },
+        icon: "mdi:alarm-light",
+        color: "pink" as const,
+        layout: { x: 2, y: 7, w: 2, h: 1 },
+      },
+      {
+        id: "sim-script-goodnight",
+        type: "script" as const,
+        title: "Good Night",
+        showTitle: true,
+        entityId: "script.goodnight",
+        icon: "mdi:weather-night",
+        color: "purple" as const,
+        layout: { x: 0, y: 8, w: 2, h: 1 },
+      },
+      {
+        id: "sim-script-movie",
+        type: "script" as const,
+        title: "Movie Mode",
+        showTitle: true,
+        entityId: "script.movie_mode",
+        icon: "Clapperboard",
+        layout: { x: 2, y: 8, w: 2, h: 1 },
       },
     ],
   },

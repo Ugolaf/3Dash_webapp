@@ -10,7 +10,7 @@ export interface HACallbacks {
 
 /** Minimal interface shared by HAConnection and DemoHAConnection. */
 export interface HALike {
-  callService(domain: string, service: string, entityId: string, data?: Record<string, unknown>): Promise<void>;
+  callService(domain: string, service: string, entityId: string | string[], data?: Record<string, unknown>): Promise<void>;
   request(msg: Record<string, unknown>): Promise<unknown>;
   readonly isConnected: boolean;
   /** Tear down the current socket and reconnect immediately. */
@@ -162,7 +162,7 @@ export class HAConnection {
     if (this.pongTimer) { clearTimeout(this.pongTimer); this.pongTimer = null; }
   }
 
-  callService(domain: string, service: string, entityId: string, data?: Record<string, unknown>): Promise<void> {
+  callService(domain: string, service: string, entityId: string | string[], data?: Record<string, unknown>): Promise<void> {
     return this.request({
       type: 'call_service',
       domain,

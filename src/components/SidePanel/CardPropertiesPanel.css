@@ -200,6 +200,194 @@
   cursor: not-allowed;
 }
 
+.card-props-hint {
+  font-family: var(--font);
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* Icon field: preview glyph inside the input, MDI suggestions below */
+.icon-picker-input {
+  position: relative;
+}
+
+.icon-picker-preview {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.card-props-field .icon-picker-input input {
+  width: 100%;
+  padding-left: 38px;
+}
+
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+  padding: 6px;
+  max-height: 168px;
+  overflow-y: auto;
+  background: var(--fill);
+  border-radius: 12px;
+  scrollbar-width: thin;
+}
+
+.icon-picker-option {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.icon-picker-option:hover {
+  background: var(--fill-strong);
+}
+
+.icon-picker-option.selected {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Color swatches */
+.card-props-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.card-props-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  transition: transform 0.2s var(--ease-out), box-shadow 0.2s;
+}
+
+.card-props-swatch:hover {
+  transform: scale(1.1);
+}
+
+.card-props-swatch.selected {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--swatch);
+}
+
+/* The theme accent can equal another swatch: a white dot tells it apart. */
+.card-props-swatch.is-accent {
+  position: relative;
+}
+
+.card-props-swatch.is-accent::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.9;
+}
+
+/* Action targets */
+.card-props-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.card-props-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.card-props-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-props-chip button {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.card-props-chip button:hover {
+  background: var(--fill-strong);
+  color: var(--text);
+}
+
+.card-props-add-row {
+  display: flex;
+  gap: 8px;
+}
+
+.card-props-add-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-props-add-btn {
+  flex-shrink: 0;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--accent);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card-props-add-btn:hover:not(:disabled) {
+  background: var(--fill-strong);
+}
+
+.card-props-add-btn:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* === Card edit overlay (edit/delete buttons) === */
 .card-edit-overlay {
   position: absolute;

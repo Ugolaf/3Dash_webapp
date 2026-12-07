@@ -82,10 +82,21 @@ import GuidedTour from '../../components/GuidedTour/GuidedTour';
 import { dashboardTourSteps } from '../../components/GuidedTour/tourSteps';
 import CardPropertiesPanel from '../../components/SidePanel/CardPropertiesPanel';
 import { SIMULATION_CONFIG, SIMULATION_MODEL_URL, DEMO_HOUSE_MODEL_ID } from '../../data/simulationData';
-import type { AppConfig, DisplayConfig, LightConfig, RemoteButton, HAState, CardLayout, SidePanelCard } from '../../types';
+import type { AppConfig, DisplayConfig, LightConfig, RemoteButton, HAState, CardLayout, SidePanelCard, SidePanelConfig } from '../../types';
 import './Dashboard.css';
 
 const LONG_PRESS_MS = 500;
+
+/** Entities whose states the side panel cards display. */
+function sidePanelEntityIds(panel: SidePanelConfig | undefined): Set<string> {
+  const ids = new Set<string>();
+  for (const c of panel?.cards ?? []) {
+    if (c.entityId) ids.add(c.entityId);
+    if (c.type === 'indicator' && c.climateEntityId) ids.add(c.climateEntityId);
+    if (c.type === 'script' && c.stateEntityId) ids.add(c.stateEntityId);
+  }
+  return ids;
+}
 
 export default function Dashboard() {
   const { demoMode } = useDemoMode();
@@ -1454,12 +1465,8 @@ export default function Dashboard() {
           applyRemoteMode(lightId, state.state);
         }
 
-        const panelEntities: string[] = [];
-        for (const c of config.sidePanel?.cards ?? []) {
-          panelEntities.push(c.entityId);
-          if (c.type === 'indicator' && c.climateEntityId) panelEntities.push(c.climateEntityId);
-        }
-        if (panelEntities.includes(entityId)) {
+        // Read the live config: cards added since connecting must update too.
+        if (sidePanelEntityIds(configRef.current?.sidePanel ?? config.sidePanel).has(entityId)) {
           setCardStates(prev => ({ ...prev, [entityId]: state }));
         }
         // Update tube labels referencing this sensor
@@ -1484,11 +1491,7 @@ export default function Dashboard() {
             .map(s => ({ entity_id: s.entity_id, friendly_name: s.attributes.friendly_name as string | undefined }))
             .sort((a, b) => a.entity_id.localeCompare(b.entity_id)),
         );
-        const panelEntities = new Set<string>();
-        for (const c of config.sidePanel?.cards ?? []) {
-          panelEntities.add(c.entityId);
-          if (c.type === 'indicator' && c.climateEntityId) panelEntities.add(c.climateEntityId);
-        }
+        const panelEntities = sidePanelEntityIds(configRef.current?.sidePanel ?? config.sidePanel);
         const newCardStates: Record<string, HAState> = {};
         states.forEach((state) => {
           lastStatesRef.current[state.entity_id] = state;
@@ -2043,6 +2046,16 @@ export default function Dashboard() {
     setSidePanelConfig(updatedPanel);
   }, []);
 
+  /** Give newly referenced card entities their current state without waiting for a change. */
+  const seedCardStates = useCallback((panel: SidePanelConfig) => {
+    const known: Record<string, HAState> = {};
+    for (const id of sidePanelEntityIds(panel)) {
+      const state = lastStatesRef.current[id];
+      if (state) known[id] = state;
+    }
+    setCardStates(prev => ({ ...known, ...prev }));
+  }, []);
+
   const handleCardSave = useCallback((card: SidePanelCard) => {
     const config = configRef.current;
     if (!config) return;
@@ -2055,9 +2068,10 @@ export default function Dashboard() {
     configRef.current = { ...config, sidePanel: updatedPanel };
     updateConfig({ sidePanel: updatedPanel });
     setSidePanelConfig(updatedPanel);
+    seedCardStates(updatedPanel);
     setCardPanelOpen(false);
     setEditingCard(null);
-  }, []);
+  }, [seedCardStates]);
 
   // Live preview: update the grid as the user edits fields (no persist)
   const handleCardPreview = useCallback((card: SidePanelCard) => {
@@ -2067,7 +2081,8 @@ export default function Dashboard() {
     const updatedPanel = { ...config.sidePanel, cards: updatedCards };
     // Update state for live render, but don't persist yet
     setSidePanelConfig(updatedPanel);
-  }, []);
+    seedCardStates(updatedPanel);
+  }, [seedCardStates]);
 
   // Apply camera controls based on device type
   useEffect(() => {

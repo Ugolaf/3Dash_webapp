@@ -120,6 +120,15 @@ const SENSOR_FLUCTUATION: Record<
   "sensor.garden_temperature": { base: 13.6, range: 0.3, decimals: 1 },
 };
 
+/** Demo scripts that flip a helper, like the perimeter-alarm scripts of a real setup. */
+const DEMO_SCRIPT_EFFECTS: Record<string, { entityId: string; state: string }> = {
+  "script.perimeter_alarm_on": { entityId: "input_boolean.perimeter_alarm", state: "on" },
+  "script.perimeter_alarm_off": { entityId: "input_boolean.perimeter_alarm", state: "off" },
+};
+
+/** How long a demo alarm panel stays "arming" before it reports armed. */
+const DEMO_ARMING_MS = 2000;
+
 /**
  * Fake HA connection for demo mode.
  * Maintains light states in localStorage so they survive page reloads.
@@ -152,6 +161,12 @@ export class DemoHAConnection {
         state: 'disarmed',
         attributes: {},
       });
+    }
+
+    // Scripts and their helpers exist like in HA, so editor presets can find them.
+    for (const [scriptId, { entityId }] of Object.entries(DEMO_SCRIPT_EFFECTS)) {
+      this.states.set(scriptId, { entity_id: scriptId, state: "off", attributes: {} });
+      this.states.set(entityId, { entity_id: entityId, state: "off", attributes: {} });
     }
 
     const persisted = loadPersistedStates();
@@ -261,22 +276,40 @@ export class DemoHAConnection {
   async callService(
     domain: string,
     service: string,
-    entityId: string,
+    entityId: string | string[],
     data?: Record<string, unknown>,
   ): Promise<void> {
     if (this.disposed) return;
 
-    // Script calls: simulate 1.5s delay
-    if (domain === "script") {
-      await new Promise((r) => setTimeout(r, 1500));
+    // Real HA takes a list of targets in one call; the demo plays them one by one.
+    if (Array.isArray(entityId)) {
+      await Promise.all(entityId.map((id) => this.callService(domain, service, id, data)));
       return;
     }
 
-    // Alarm panel: any button press toggles disarmed ↔ triggered (demo).
+    // Script calls: simulate 1.5s delay
+    if (domain === "script") {
+      await new Promise((r) => setTimeout(r, 1500));
+      const effect = DEMO_SCRIPT_EFFECTS[entityId];
+      if (effect && !this.disposed) this.updateState(effect.entityId, effect.state, {});
+      return;
+    }
+
+    // Alarm panel: arm away / disarm behave like Alarmo; any other press
+    // toggles disarmed ↔ triggered so the demo can show the red alarm mode.
     if (domain === "alarm_control_panel") {
       const current = this.states.get(entityId);
-      const next = current?.state === "triggered" ? "disarmed" : "triggered";
-      this.updateState(entityId, next, {});
+      if (service === "alarm_arm_away") {
+        this.updateState(entityId, "arming", {});
+        window.setTimeout(() => {
+          if (!this.disposed) this.updateState(entityId, "armed_away", {});
+        }, DEMO_ARMING_MS);
+      } else if (service === "alarm_disarm") {
+        this.updateState(entityId, "disarmed", {});
+      } else {
+        const next = current?.state === "triggered" ? "disarmed" : "triggered";
+        this.updateState(entityId, next, {});
+      }
       return;
     }
 

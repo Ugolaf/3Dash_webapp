@@ -395,10 +395,34 @@ interface BaseCard {
   layout: CardLayout;
 }
 
+/** Apple system color names a card can be tinted with ('accent' follows the theme accent). */
+export type CardColor = 'accent' | 'blue' | 'teal' | 'green' | 'yellow' | 'orange' | 'red' | 'pink' | 'purple' | 'indigo';
+
+/** Service call fired by an action card. */
+export interface CardAction {
+  /**
+   * "domain.service" (e.g. "cover.close_cover") is called once on every target;
+   * a bare service (e.g. "turn_off") runs in each target's own domain, so one
+   * button can switch off `light.*` and `switch.*` entities together.
+   */
+  service: string;
+  entityIds: string[];
+  data?: Record<string, unknown>;
+}
+
 export interface ScriptCard extends BaseCard {
   type: 'script';
+  /** First target; on its own (no `action`) a tap calls `<domain>.turn_on` on it. */
   entityId: string;
+  /** Lucide name ("Moon") or Home Assistant style MDI name ("mdi:weather-night"). */
   icon?: string;
+  color?: CardColor;
+  /** Tap action; replaces the plain `turn_on` of `entityId` when set. */
+  action?: CardAction;
+  /** Entity whose state lights the button up and is shown under its title. */
+  stateEntityId?: string;
+  /** States of `stateEntityId` that count as active (defaults to on / open / armed_*). */
+  activeStates?: string[];
   longPressEntityId?: string;
   doublePressEntityId?: string;
 }

@@ -44,7 +44,7 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
   const renderCardContent = (card: typeof config.cards[number]) => {
     switch (card.type) {
       case 'script':
-        return <ScriptCardView card={card} ha={ha} />;
+        return <ScriptCardView card={card} ha={ha} state={card.stateEntityId ? cardStates[card.stateEntityId] : undefined} />;
       case 'indicator':
         return (
           <div onClick={() => !editMode && setSelectedIndicator(card)} style={{ cursor: editMode ? undefined : 'pointer', width: '100%', height: '100%' }}>

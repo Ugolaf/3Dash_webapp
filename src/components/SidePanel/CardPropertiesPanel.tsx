@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
-import type { SidePanelCard } from '../../types';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import type { CardColor, SidePanelCard } from '../../types';
 import EntityPicker, { type HAEntityOption } from '../EntityPicker';
+import IconPicker from './IconPicker';
+import { ACTION_PRESETS, ACTION_SERVICES, CARD_COLORS, cardColorVar } from './cardActions';
 import './CardPropertiesPanel.css';
 
 interface Props {
@@ -16,60 +18,90 @@ type CardType = 'script' | 'indicator' | 'graph';
 
 const PERIODS = ['1h', '6h', '12h', '24h', '2d', '7d'];
 
-function buildCard(
-  id: string,
-  type: CardType,
-  title: string,
-  showTitle: boolean,
-  entityId: string,
-  icon: string,
-  unit: string,
-  precision: string,
-  climateEntityId: string,
-  period: string,
-  refreshInterval: string,
-  x: number,
-  y: number,
-  w: string,
-  h: string,
-  longPressEntityId: string,
-  doublePressEntityId: string,
-): SidePanelCard {
+interface Fields {
+  type: CardType;
+  title: string;
+  showTitle: boolean;
+  entityId: string;
+  icon: string;
+  unit: string;
+  precision: string;
+  climateEntityId: string;
+  period: string;
+  refreshInterval: string;
+  w: string;
+  h: string;
+  color: CardColor | '';
+  service: string;
+  targets: string[];
+  stateEntityId: string;
+  activeStates: string;
+  longPressEntityId: string;
+  doublePressEntityId: string;
+}
+
+function splitList(value: string): string[] {
+  return value.split(',').map(s => s.trim()).filter(Boolean);
+}
+
+function buildCard(id: string, f: Fields, x: number, y: number): SidePanelCard {
   const layout = {
     x,
     y,
-    w: Math.max(1, parseInt(w) || 2),
-    h: Math.max(1, parseInt(h) || 1),
+    w: Math.max(1, parseInt(f.w) || 2),
+    h: Math.max(1, parseInt(f.h) || 1),
   };
+  const title = f.title.trim();
 
-  switch (type) {
-    case 'script':
+  switch (f.type) {
+    case 'script': {
+      const targets = f.targets.map(t => t.trim()).filter(Boolean);
+      const service = f.service.trim() || 'turn_on';
+      const activeStates = splitList(f.activeStates);
+      // A lone turn_on keeps the original card shape, which older builds still understand.
+      const plainTurnOn = service === 'turn_on' && targets.length === 1;
       return {
-        id, type: 'script', title: title.trim(), showTitle, entityId: entityId.trim(), icon: icon || undefined, layout,
-        longPressEntityId: longPressEntityId.trim() || undefined,
-        doublePressEntityId: doublePressEntityId.trim() || undefined,
+        id, type: 'script', title, showTitle: f.showTitle, entityId: targets[0] ?? '',
+        icon: f.icon.trim() || undefined,
+        color: f.color || undefined,
+        action: plainTurnOn ? undefined : { service, entityIds: targets },
+        stateEntityId: f.stateEntityId.trim() || undefined,
+        activeStates: activeStates.length ? activeStates : undefined,
+        longPressEntityId: f.longPressEntityId.trim() || undefined,
+        doublePressEntityId: f.doublePressEntityId.trim() || undefined,
+        layout,
       };
+    }
     case 'indicator':
       return {
-        id, type: 'indicator', title: title.trim(), showTitle, entityId: entityId.trim(),
-        icon: icon || undefined,
-        unit: unit || undefined,
-        precision: precision !== '' ? Number(precision) : undefined,
-        climateEntityId: climateEntityId || undefined,
+        id, type: 'indicator', title, showTitle: f.showTitle, entityId: f.entityId.trim(),
+        icon: f.icon.trim() || undefined,
+        unit: f.unit || undefined,
+        precision: f.precision !== '' ? Number(f.precision) : undefined,
+        climateEntityId: f.climateEntityId || undefined,
         layout,
       };
     case 'graph':
       return {
-        id, type: 'graph', title: title.trim(), showTitle, entityId: entityId.trim(),
-        period: period || '24h',
-        refreshInterval: refreshInterval !== '' ? Number(refreshInterval) : undefined,
+        id, type: 'graph', title, showTitle: f.showTitle, entityId: f.entityId.trim(),
+        period: f.period || '24h',
+        refreshInterval: f.refreshInterval !== '' ? Number(f.refreshInterval) : undefined,
         layout,
       };
   }
 }
 
+function initialTargets(card: SidePanelCard | null): string[] {
+  if (card?.type !== 'script') return [];
+  if (card.action) return card.action.entityIds;
+  return card.entityId ? [card.entityId] : [];
+}
+
+const isKnownService = (service: string) => ACTION_SERVICES.some(s => s.value === service);
+
 export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview, haEntities = [] }: Props) {
   const isEdit = !!card;
+  const script = card?.type === 'script' ? card : null;
 
   const [type, setType] = useState<CardType>(card?.type ?? 'indicator');
   const [title, setTitle] = useState(card?.title ?? '');
@@ -93,12 +125,15 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
   const [refreshInterval, setRefreshInterval] = useState(
     card?.type === 'graph' ? String(card.refreshInterval ?? '') : '',
   );
-  const [longPressEntityId, setLongPressEntityId] = useState(
-    card?.type === 'script' ? (card.longPressEntityId ?? '') : '',
-  );
-  const [doublePressEntityId, setDoublePressEntityId] = useState(
-    card?.type === 'script' ? (card.doublePressEntityId ?? '') : '',
-  );
+  const [color, setColor] = useState<CardColor | ''>(script?.color ?? '');
+  const [service, setService] = useState(script?.action?.service ?? 'turn_on');
+  const [customService, setCustomService] = useState(!isKnownService(service));
+  const [targets, setTargets] = useState<string[]>(() => initialTargets(card));
+  const [stateEntityId, setStateEntityId] = useState(script?.stateEntityId ?? '');
+  const [activeStates, setActiveStates] = useState(script?.activeStates?.join(', ') ?? '');
+  const [preset, setPreset] = useState('');
+  const [longPressEntityId, setLongPressEntityId] = useState(script?.longPressEntityId ?? '');
+  const [doublePressEntityId, setDoublePressEntityId] = useState(script?.doublePressEntityId ?? '');
   const [w, setW] = useState(String(card?.layout.w ?? 2));
   const [h, setH] = useState(String(card?.layout.h ?? 1));
 
@@ -119,27 +154,57 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     setClimateEntityId('');
     setPeriod('24h');
     setRefreshInterval('');
+    setColor('');
+    setService('turn_on');
+    setCustomService(false);
+    setTargets([]);
+    setStateEntityId('');
+    setActiveStates('');
+    setPreset('');
     setLongPressEntityId('');
     setDoublePressEntityId('');
   }, [type, isEdit]);
 
+  const fields = useMemo<Fields>(() => ({
+    type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
+    w, h, color, service, targets, stateEntityId, activeStates, longPressEntityId, doublePressEntityId,
+  }), [type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
+    w, h, color, service, targets, stateEntityId, activeStates, longPressEntityId, doublePressEntityId]);
+
   // Push live preview to parent on every field change (edit mode only)
   const emitPreview = useCallback(() => {
     if (!isEdit || !onPreview || !card) return;
-    onPreview(buildCard(card.id, type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval, card.layout.x, card.layout.y, w, h, longPressEntityId, doublePressEntityId));
-  }, [isEdit, onPreview, card, type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval, w, h, longPressEntityId, doublePressEntityId]);
+    onPreview(buildCard(card.id, fields, card.layout.x, card.layout.y));
+  }, [isEdit, onPreview, card, fields]);
 
   useEffect(() => {
     emitPreview();
   }, [emitPreview]);
 
-  const canSave = title.trim() !== '' && entityId.trim() !== '';
+  const applyPreset = (id: string) => {
+    setPreset(id);
+    const p = ACTION_PRESETS.find(x => x.id === id);
+    if (!p) return;
+    setTitle(p.title);
+    setIcon(p.icon);
+    setColor(p.color);
+    setService(p.service);
+    setCustomService(!isKnownService(p.service));
+    setTargets(p.targets(haEntities));
+    setStateEntityId(p.stateEntity?.(haEntities) ?? '');
+    setActiveStates(p.activeStates?.join(', ') ?? '');
+  };
+
+  const canSave = title.trim() !== '' && (
+    type === 'script'
+      ? targets.length > 0 && service.trim() !== ''
+      : entityId.trim() !== ''
+  );
 
   const handleSave = () => {
     if (!canSave) return;
     const id = card?.id ?? `card_${Date.now()}`;
-    const result = buildCard(id, type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval, card?.layout.x ?? 0, card?.layout.y ?? Infinity, w, h, longPressEntityId, doublePressEntityId);
-    onSave(result);
+    onSave(buildCard(id, fields, card?.layout.x ?? 0, card?.layout.y ?? Infinity));
   };
 
   return (
@@ -161,6 +226,16 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
             </select>
           </div>
 
+          {type === 'script' && !isEdit && (
+            <div className="card-props-field">
+              <label>Start from</label>
+              <select value={preset} onChange={e => applyPreset(e.target.value)}>
+                <option value="">Blank action</option>
+                {ACTION_PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            </div>
+          )}
+
           <div className="card-props-field">
             <label>Title</label>
             <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Card title" />
@@ -171,27 +246,86 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
             <span>Show title on card</span>
           </label>
 
-          <div className="card-props-field">
-            <label>Entity ID</label>
-            <EntityPicker
-              value={entityId}
-              onChange={setEntityId}
-              onSelect={(e) => { if (!title.trim() && e.friendly_name) setTitle(e.friendly_name); }}
-              placeholder="sensor.temperature"
-              entities={haEntities}
-            />
-          </div>
+          {type !== 'script' && (
+            <div className="card-props-field">
+              <label>Entity ID</label>
+              <EntityPicker
+                value={entityId}
+                onChange={setEntityId}
+                onSelect={(e) => { if (!title.trim() && e.friendly_name) setTitle(e.friendly_name); }}
+                placeholder="sensor.temperature"
+                entities={haEntities}
+              />
+            </div>
+          )}
 
-          {/* Type-specific fields */}
           {(type === 'script' || type === 'indicator') && (
             <div className="card-props-field">
-              <label>Icon (Lucide name)</label>
-              <input value={icon} onChange={e => setIcon(e.target.value)} placeholder="Thermometer" />
+              <label>Icon</label>
+              <IconPicker value={icon} onChange={setIcon} placeholder={type === 'script' ? 'mdi:lightbulb' : 'mdi:thermometer'} />
+              <span className="card-props-hint">Any Home Assistant icon (mdi:…) or a Lucide name.</span>
             </div>
           )}
 
           {type === 'script' && (
             <>
+              <div className="card-props-field">
+                <label>Color</label>
+                <div className="card-props-swatches" role="radiogroup" aria-label="Card color">
+                  {CARD_COLORS.map(c => (
+                    <button
+                      key={c}
+                      type="button"
+                      role="radio"
+                      aria-checked={(color || 'accent') === c}
+                      aria-label={c === 'accent' ? 'Theme accent' : c}
+                      title={c === 'accent' ? 'Theme accent' : c}
+                      className={`card-props-swatch${c === 'accent' ? ' is-accent' : ''}${(color || 'accent') === c ? ' selected' : ''}`}
+                      style={{ '--swatch': cardColorVar(c) } as React.CSSProperties}
+                      onClick={() => setColor(c === 'accent' ? '' : c)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="card-props-section">Tap Action</div>
+              <div className="card-props-field">
+                <label>Service</label>
+                <select
+                  value={customService ? 'custom' : service}
+                  onChange={e => {
+                    const v = e.target.value;
+                    setCustomService(v === 'custom');
+                    setService(v === 'custom' ? '' : v);
+                  }}
+                >
+                  {ACTION_SERVICES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                  <option value="custom">Other service…</option>
+                </select>
+                {customService && (
+                  <input value={service} onChange={e => setService(e.target.value)} placeholder="domain.service" spellCheck={false} />
+                )}
+              </div>
+              <div className="card-props-field">
+                <label>Targets{targets.length > 1 ? ` (${targets.length})` : ''}</label>
+                <TargetList targets={targets} onChange={setTargets} entities={haEntities} />
+                {preset && targets.length === 0 && (
+                  <span className="card-props-hint">No matching entity found — add the targets here.</span>
+                )}
+              </div>
+
+              <div className="card-props-section">Status</div>
+              <div className="card-props-field">
+                <label>Follow entity (optional)</label>
+                <EntityPicker value={stateEntityId} onChange={setStateEntityId} placeholder="alarm_control_panel.home" entities={haEntities} />
+              </div>
+              {stateEntityId.trim() && (
+                <div className="card-props-field">
+                  <label>Highlighted when</label>
+                  <input value={activeStates} onChange={e => setActiveStates(e.target.value)} placeholder="on, open, armed_away…" spellCheck={false} />
+                </div>
+              )}
+
               <div className="card-props-section">Long Press Action</div>
               <div className="card-props-field">
                 <label>Entity ID</label>
@@ -261,5 +395,51 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
         </div>
       </div>
     </div>
+  );
+}
+
+interface TargetListProps {
+  targets: string[];
+  onChange: (targets: string[]) => void;
+  entities: HAEntityOption[];
+}
+
+/** Removable entity chips plus a picker to add more. */
+function TargetList({ targets, onChange, entities }: TargetListProps) {
+  const [draft, setDraft] = useState('');
+  const names = useMemo(() => new Map(entities.map(e => [e.entity_id, e.friendly_name])), [entities]);
+  const available = useMemo(() => entities.filter(e => !targets.includes(e.entity_id)), [entities, targets]);
+
+  const add = (id: string) => {
+    const value = id.trim();
+    if (value && !targets.includes(value)) onChange([...targets, value]);
+    setDraft('');
+  };
+
+  return (
+    <>
+      {targets.length > 0 && (
+        <div className="card-props-chips">
+          {targets.map(id => (
+            <span className="card-props-chip" key={id} title={id}>
+              <span className="card-props-chip-label">{names.get(id) || id}</span>
+              <button type="button" aria-label={`Remove ${id}`} onClick={() => onChange(targets.filter(t => t !== id))}>&times;</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="card-props-add-row">
+        <EntityPicker
+          value={draft}
+          onChange={setDraft}
+          onSelect={e => add(e.entity_id)}
+          placeholder={targets.length ? 'Add another entity…' : 'script.good_night'}
+          entities={available}
+        />
+        <button type="button" className="card-props-add-btn" onClick={() => add(draft)} disabled={!draft.trim()}>
+          Add
+        </button>
+      </div>
+    </>
   );
 }

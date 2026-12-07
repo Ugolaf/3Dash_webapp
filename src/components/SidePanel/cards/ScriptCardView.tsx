@@ -1,8 +1,9 @@
 import { useState, useRef, useCallback } from 'react';
 import { Loader2, Check, X } from 'lucide-react';
-import type { ScriptCard } from '../../../types';
+import type { CardAction, HAState, ScriptCard } from '../../../types';
 import type { HALike } from '../../../services/haWebSocket';
-import LucideIcon from './LucideIcon';
+import { cardColorVar, cardTapAction, isCardActive, runCardAction, stateLabel } from '../cardActions';
+import CardIcon from './CardIcon';
 
 type FeedbackState = 'idle' | 'loading' | 'success' | 'error';
 
@@ -14,9 +15,11 @@ const LONG_PRESS_DELAY = 500;
 interface Props {
   card: ScriptCard;
   ha: HALike | null;
+  /** State of `card.stateEntityId`, when the card follows one. */
+  state?: HAState;
 }
 
-export default function ScriptCardView({ card, ha }: Props) {
+export default function ScriptCardView({ card, ha, state }: Props) {
   const [feedback, setFeedback] = useState<FeedbackState>('idle');
   const feedbackTimer = useRef<ReturnType<typeof setTimeout>>();
   const tapTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -24,13 +27,12 @@ export default function ScriptCardView({ card, ha }: Props) {
   const tapCount = useRef(0);
   const longPressFired = useRef(false);
 
-  const callEntity = useCallback(async (entityId: string) => {
+  const run = useCallback(async (action: CardAction) => {
     if (!ha || feedback === 'loading') return;
     clearTimeout(feedbackTimer.current);
     setFeedback('loading');
-    const domain = entityId.split('.')[0];
     try {
-      await ha.callService(domain, 'turn_on', entityId);
+      await runCardAction(ha, action);
       setFeedback('success');
     } catch {
       setFeedback('error');
@@ -38,23 +40,25 @@ export default function ScriptCardView({ card, ha }: Props) {
     feedbackTimer.current = setTimeout(() => setFeedback('idle'), 1500);
   }, [ha, feedback]);
 
+  const turnOn = useCallback((entityId: string) => run({ service: 'turn_on', entityIds: [entityId] }), [run]);
+
   const handleTap = useCallback(() => {
-    callEntity(card.entityId);
-  }, [card.entityId, callEntity]);
+    run(cardTapAction(card));
+  }, [card, run]);
 
   const handleDoubleTap = useCallback(() => {
     if (card.doublePressEntityId) {
-      callEntity(card.doublePressEntityId);
+      turnOn(card.doublePressEntityId);
     } else {
       handleTap();
     }
-  }, [card.doublePressEntityId, callEntity, handleTap]);
+  }, [card.doublePressEntityId, turnOn, handleTap]);
 
   const handleLongPress = useCallback(() => {
     if (card.longPressEntityId) {
-      callEntity(card.longPressEntityId);
+      turnOn(card.longPressEntityId);
     }
-  }, [card.longPressEntityId, callEntity]);
+  }, [card.longPressEntityId, turnOn]);
 
   /* ── Pointer events for combined gesture detection ── */
 
@@ -97,30 +101,50 @@ export default function ScriptCardView({ card, ha }: Props) {
   }, []);
 
   const renderIcon = () => {
-    const size = 22;
-    const stroke = 1.5;
+    const size = 20;
+    const stroke = 2;
     switch (feedback) {
       case 'loading':
         return <Loader2 size={size} strokeWidth={stroke} className="script-card-spinner" />;
       case 'success':
-        return <Check size={size} strokeWidth={stroke} className="script-card-check" />;
+        return <Check size={size} strokeWidth={2.5} className="script-card-check" />;
       case 'error':
-        return <X size={size} strokeWidth={stroke} className="script-card-error" />;
+        return <X size={size} strokeWidth={2.5} className="script-card-error" />;
       default:
-        return card.icon ? <LucideIcon name={card.icon} size={size} strokeWidth={stroke} /> : null;
+        return card.icon ? <CardIcon name={card.icon} size={size} strokeWidth={stroke} /> : null;
     }
   };
 
+  const active = !!card.stateEntityId && isCardActive(card, state);
+  const status = card.stateEntityId && state ? stateLabel(state.state) : undefined;
+  const classes = [
+    'script-card',
+    active && 'is-active',
+    feedback === 'success' && 'is-success',
+    feedback === 'error' && 'is-error',
+  ].filter(Boolean).join(' ');
+
   return (
-    <button
-      className="script-card"
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      disabled={!ha || feedback === 'loading'}
-    >
-      {renderIcon()}
-      {card.showTitle !== false && <span className="script-card-label">{card.title}</span>}
-    </button>
+    // The host is a size container so the tile can lay itself out from its own shape.
+    <div className="script-card-host">
+      <button
+        className={classes}
+        style={{ '--tile-color': cardColorVar(card.color) } as React.CSSProperties}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        disabled={!ha || feedback === 'loading'}
+        aria-pressed={card.stateEntityId ? active : undefined}
+        title={card.showTitle === false ? card.title : undefined}
+      >
+        <span className="script-card-bubble">{renderIcon()}</span>
+        {(card.showTitle !== false || status) && (
+          <span className="script-card-text">
+            {card.showTitle !== false && <span className="script-card-label">{card.title}</span>}
+            {status && <span className="script-card-status">{status}</span>}
+          </span>
+        )}
+      </button>
+    </div>
   );
 }

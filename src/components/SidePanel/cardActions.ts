@@ -1,0 +1,198 @@
+import type { CardAction, CardColor, HAState, ScriptCard } from '../../types';
+import type { HALike } from '../../services/haWebSocket';
+import type { HAEntityOption } from '../EntityPicker';
+
+/** The tap action of an action card; older cards only have an entity to `turn_on`. */
+export function cardTapAction(card: ScriptCard): CardAction {
+  return card.action ?? { service: 'turn_on', entityIds: card.entityId ? [card.entityId] : [] };
+}
+
+interface ServiceCall {
+  domain: string;
+  service: string;
+  entityIds: string[];
+}
+
+/**
+ * "domain.service" targets everything in one call; a bare service is split by
+ * the targets' own domains (light.turn_off + switch.turn_off).
+ */
+export function planServiceCalls(action: CardAction): ServiceCall[] {
+  const targets = action.entityIds.map(id => id.trim()).filter(Boolean);
+  if (targets.length === 0) return [];
+  const dot = action.service.indexOf('.');
+  if (dot > 0) {
+    return [{ domain: action.service.slice(0, dot), service: action.service.slice(dot + 1), entityIds: targets }];
+  }
+  const byDomain = new Map<string, string[]>();
+  for (const id of targets) {
+    const domain = id.split('.')[0];
+    byDomain.set(domain, [...(byDomain.get(domain) ?? []), id]);
+  }
+  return [...byDomain].map(([domain, entityIds]) => ({ domain, service: action.service, entityIds }));
+}
+
+export async function runCardAction(ha: HALike, action: CardAction): Promise<void> {
+  const calls = planServiceCalls(action);
+  if (calls.length === 0) throw new Error('Action has no target');
+  await Promise.all(calls.map(c =>
+    ha.callService(c.domain, c.service, c.entityIds.length === 1 ? c.entityIds[0] : c.entityIds, action.data),
+  ));
+}
+
+const DEFAULT_ACTIVE_STATES = [
+  'on', 'open', 'opening',
+  'arming', 'pending', 'triggered',
+  'armed_away', 'armed_home', 'armed_night', 'armed_vacation', 'armed_custom_bypass',
+];
+
+export function isCardActive(card: ScriptCard, state: HAState | undefined): boolean {
+  if (!state) return false;
+  const active = card.activeStates?.length ? card.activeStates : DEFAULT_ACTIVE_STATES;
+  return active.includes(state.state);
+}
+
+const STATE_LABELS: Record<string, string> = {
+  on: 'On',
+  off: 'Off',
+  open: 'Open',
+  closed: 'Closed',
+  opening: 'Opening…',
+  closing: 'Closing…',
+  disarmed: 'Disarmed',
+  arming: 'Arming…',
+  pending: 'Pending…',
+  triggered: 'Triggered',
+  armed_away: 'Armed away',
+  armed_home: 'Armed home',
+  armed_night: 'Armed night',
+  armed_vacation: 'Armed vacation',
+  armed_custom_bypass: 'Armed',
+  unavailable: 'Unavailable',
+  unknown: 'Unknown',
+};
+
+export function stateLabel(state: string): string {
+  const label = STATE_LABELS[state];
+  if (label) return label;
+  const text = state.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** CSS color for a card tint; 'accent' follows the user's theme accent. */
+export function cardColorVar(color: CardColor | undefined): string {
+  return `var(--${!color || color === 'accent' ? 'accent' : color})`;
+}
+
+export const CARD_COLORS: CardColor[] = ['accent', 'blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'indigo'];
+
+/** Common services offered in the editor; anything else can be typed as "domain.service". */
+export const ACTION_SERVICES: { value: string; label: string }[] = [
+  { value: 'turn_on', label: 'Turn on (scripts, scenes, switches…)' },
+  { value: 'turn_off', label: 'Turn off' },
+  { value: 'toggle', label: 'Toggle' },
+  { value: 'cover.open_cover', label: 'Open covers' },
+  { value: 'cover.close_cover', label: 'Close covers' },
+  { value: 'alarm_control_panel.alarm_arm_away', label: 'Arm away' },
+  { value: 'alarm_control_panel.alarm_arm_home', label: 'Arm home' },
+  { value: 'alarm_control_panel.alarm_arm_night', label: 'Arm night' },
+];
+
+/* ── Presets ── */
+
+export interface ActionPreset {
+  id: string;
+  label: string;
+  title: string;
+  icon: string;
+  color: CardColor;
+  service: string;
+  /** Picks default targets among the Home Assistant entities. */
+  targets: (entities: HAEntityOption[]) => string[];
+  stateEntity?: (entities: HAEntityOption[]) => string | undefined;
+  activeStates?: string[];
+}
+
+const domainOf = (e: HAEntityOption) => e.entity_id.split('.')[0];
+const text = (e: HAEntityOption) => `${e.entity_id} ${e.friendly_name ?? ''}`;
+
+const PERIMETER = /p[eé]rim[eé]tr|p[eé]riph[eé]r|perimeter|ext[eé]rieur|outdoor/i;
+/** Word-ish match so "spotify" or "slamp" don't count as lights. */
+const LIGHT_WORD = /(^|[^a-z])(lights?|lumi[eè]res?|lamps?|lampes?|[eé]clairages?|spots?)([^a-z]|$)/i;
+const TURNS_ON = /activ|(^|[^a-z])(arm|on)([^a-z]|$)/i;
+const TURNS_OFF = /d[eé]sactiv|disarm|(^|[^a-z])(off|stop)([^a-z]|$)/i;
+
+function ofDomain(entities: HAEntityOption[], domain: string): HAEntityOption[] {
+  return entities.filter(e => domainOf(e) === domain);
+}
+
+/** Lights plus switches named like lights (Fibaro relays, smart plugs driving a lamp). */
+function lightLike(entities: HAEntityOption[]): string[] {
+  return entities
+    .filter(e => domainOf(e) === 'light' || (domainOf(e) === 'switch' && LIGHT_WORD.test(text(e))))
+    .map(e => e.entity_id);
+}
+
+function awayAlarm(entities: HAEntityOption[]): string | undefined {
+  const panels = ofDomain(entities, 'alarm_control_panel').filter(e => !PERIMETER.test(text(e)));
+  return (panels.find(e => e.entity_id.includes('alarmo')) ?? panels[0])?.entity_id;
+}
+
+export const ACTION_PRESETS: ActionPreset[] = [
+  {
+    id: 'open_covers',
+    label: 'Open all shutters',
+    title: 'Open shutters',
+    icon: 'mdi:window-shutter-open',
+    color: 'teal',
+    service: 'cover.open_cover',
+    targets: es => ofDomain(es, 'cover').map(e => e.entity_id),
+  },
+  {
+    id: 'close_covers',
+    label: 'Close all shutters',
+    title: 'Close shutters',
+    icon: 'mdi:window-shutter',
+    color: 'indigo',
+    service: 'cover.close_cover',
+    targets: es => ofDomain(es, 'cover').map(e => e.entity_id),
+  },
+  {
+    id: 'perimeter_alarm',
+    label: 'Perimeter alarm',
+    title: 'Perimeter',
+    icon: 'mdi:shield-home-outline',
+    color: 'orange',
+    service: 'turn_on',
+    // Prefer the setup's own "activate" script over driving a panel directly.
+    targets: es => {
+      const script = ofDomain(es, 'script').find(e => PERIMETER.test(text(e)) && TURNS_ON.test(e.entity_id) && !TURNS_OFF.test(e.entity_id));
+      return script ? [script.entity_id] : [];
+    },
+    stateEntity: es => ofDomain(es, 'input_boolean').find(e => PERIMETER.test(text(e)))?.entity_id,
+    activeStates: ['on'],
+  },
+  {
+    id: 'away_alarm',
+    label: 'Away alarm',
+    title: 'Away alarm',
+    icon: 'mdi:shield-lock',
+    color: 'red',
+    service: 'alarm_control_panel.alarm_arm_away',
+    targets: es => {
+      const panel = awayAlarm(es);
+      return panel ? [panel] : [];
+    },
+    stateEntity: awayAlarm,
+    activeStates: ['armed_away', 'arming', 'pending', 'triggered'],
+  },
+  {
+    id: 'lights_off',
+    label: 'All lights off',
+    title: 'All lights off',
+    icon: 'mdi:lightbulb-group-off',
+    color: 'yellow',
+    service: 'turn_off',
+    targets: lightLike,
+  },
+];

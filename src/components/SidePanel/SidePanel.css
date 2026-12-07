@@ -304,6 +304,8 @@
 /* Override react-grid-layout defaults */
 .side-panel-grid {
   position: relative;
+  /* The grid sizes itself to its rows; shrinking it would slide the footer buttons over the last row. */
+  flex-shrink: 0;
 }
 
 .side-panel-grid .react-grid-item {
@@ -339,8 +341,19 @@
 
 /* === Cards (Apple widget style) === */
 
-/* Script card — full-area button, icon on top, label below */
+/*
+ * Action card — Apple Home style tile: the icon sits in a tinted bubble that
+ * fills with the card color while the followed entity is active. Tall tiles
+ * stack icon over label, wide ones put the label beside the icon.
+ */
+.script-card-host {
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
 .script-card {
+  --tile-color: var(--accent);
   width: 100%;
   height: 100%;
   display: flex;
@@ -351,24 +364,31 @@
   background: var(--card-bg);
   border: none;
   border-radius: var(--card-radius);
-  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  color: var(--text);
   font-family: var(--font);
-  font-size: 12px;
   cursor: pointer;
-  transition: background 0.2s, transform 0.2s var(--ease-out);
+  transition: background 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out), transform 0.35s var(--ease-out);
   padding: 8px;
   box-sizing: border-box;
+  overflow: hidden;
   -webkit-tap-highlight-color: transparent;
   outline: none;
+  touch-action: manipulation;
+}
+
+.script-card:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tile-color) 55%, transparent);
 }
 
 .script-card:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.95);
+  transition-duration: 0.12s;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .script-card:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 14%, var(--card-bg));
+    background: color-mix(in srgb, var(--tile-color) 10%, var(--card-bg));
   }
 }
 
@@ -377,17 +397,140 @@
   cursor: not-allowed;
 }
 
+.script-card.is-active {
+  background: color-mix(in srgb, var(--tile-color) 18%, var(--card-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tile-color) 40%, transparent);
+}
+
+.script-card-bubble {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--tile-color) 18%, transparent);
+  color: var(--tile-color);
+  transition: background 0.3s var(--ease-out), color 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out);
+}
+
+.script-card.is-active .script-card-bubble {
+  background: var(--tile-color);
+  color: #fff;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--tile-color) 45%, transparent);
+}
+
+.script-card.is-success .script-card-bubble {
+  background: var(--green);
+  color: #fff;
+}
+
+.script-card.is-error .script-card-bubble {
+  background: var(--red);
+  color: #fff;
+}
+
+.script-card-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.script-card-label,
+.script-card-status {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.script-card-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.script-card-status {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.script-card.is-active .script-card-status {
+  color: color-mix(in srgb, var(--tile-color) 75%, var(--text));
+}
+
+/* Wide tile: icon on the left, label and status stacked beside it. */
+@container (min-aspect-ratio: 8/5) {
+  .script-card {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 8px 10px 8px 9px;
+  }
+
+  .script-card-bubble {
+    width: 32px;
+    height: 32px;
+  }
+
+  .script-card-text {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  /* Room for two lines beside the icon, so longer titles aren't cut. */
+  .script-card-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+/* Short square tile: smaller bubble, no status line. */
+@container (max-height: 72px) and (max-aspect-ratio: 8/5) {
+  .script-card {
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .script-card-bubble {
+    width: 28px;
+    height: 28px;
+  }
+
+  .script-card-bubble svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .script-card-label {
+    font-size: 11px;
+  }
+
+  .script-card-status {
+    display: none;
+  }
+}
+
 .script-card-spinner {
   animation: spin 0.8s linear infinite;
 }
 
 .script-card-check {
-  color: var(--green);
   animation: pop 0.3s ease-out;
 }
 
-.script-card-error {
-  color: var(--red);
+.script-card.is-error .script-card-bubble {
   animation: shake 0.4s ease-out;
 }
 
@@ -409,14 +552,6 @@
   45% { transform: translateX(-3px); }
   60% { transform: translateX(3px); }
   75% { transform: translateX(-1px); }
-}
-
-.script-card-label {
-  color: var(--text);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  text-align: center;
 }
 
 /* Indicator card — icon + value side by side, centered */
@@ -497,4 +632,5 @@
 .side-panel-auto-grid {
   display: grid;
   gap: 8px;
+  flex-shrink: 0;
 }
