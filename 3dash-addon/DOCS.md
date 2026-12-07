@@ -44,6 +44,17 @@ To drive several lamps from one click, enable **Multi-part** in the light form a
 
 The side panel stays hidden until you add a card; a floating **Settings** button takes its place. To fold a panel that has cards, drag its edge past the minimum size: it shrinks to a small button that brings it back on click.
 
+### Action buttons
+
+Open **Settings > Edit Grid**, press **Add Card** and pick the **Action** type. The button calls a Home Assistant service when tapped:
+
+- **Start from** fills the card from a preset (open all shutters, close all shutters, perimeter alarm, away alarm, all lights off) and picks the matching entities from your Home Assistant. Check the targets before saving: a smart plug that drives a lamp is only included in *All lights off* when its name says so, and you can add or remove any entity.
+- **Icon** takes any Home Assistant icon such as `mdi:shield-lock`, with suggestions as you type, or a Lucide name. **Color** tints the button.
+- **Service** is *Turn on* by default (scripts, scenes, switches). A plain service like *Turn off* runs in each target's own domain, so one button can switch off `light.*` and `switch.*` entities together; **Other service…** accepts any `domain.service`.
+- **Follow entity** shows that entity's state under the title (for example *Armed away*) and lights the button up while it is in one of the **Highlighted when** states.
+
+No preset disarms an alarm, since disarming needs a code.
+
 ## SSL / HTTPS
 
 When running behind HTTPS, the add-on automatically uses `wss://` for the WebSocket connection. If you use a self-signed certificate, your browser must trust it for the connection to work.
