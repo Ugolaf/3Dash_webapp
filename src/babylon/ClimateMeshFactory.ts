@@ -188,7 +188,19 @@ function stopAnimation(scene: Scene, entry: ClimateMeshEntry): void {
  * `applyClimateState`. The hitbox carries `metadata.climateId` so pointer
  * handlers can open the climate modal.
  */
-export function createClimateMesh(scene: Scene, cfg: ClimateConfig): ClimateMeshEntry {
+/**
+ * Dashboard tap zone around a unit, in metres. The body is a thin strip seen
+ * from above, so the zone reaches out into the room and down over the airflow
+ * to be easy to hit with a finger on a tablet.
+ */
+const TOUCH_HITBOX = { width: BODY_WIDTH + 0.6, top: 0.1, bottom: 0.55, depth: 0.9 };
+
+export interface ClimateMeshOptions {
+  /** Use the large finger-friendly tap zone (dashboard) instead of a tight one (editor placement). */
+  touchHitbox?: boolean;
+}
+
+export function createClimateMesh(scene: Scene, cfg: ClimateConfig, options: ClimateMeshOptions = {}): ClimateMeshEntry {
   const root = new TransformNode(`climate_${cfg.id}`, scene);
   root.position = new Vector3(cfg.position.x, cfg.position.y, cfg.position.z);
   root.rotation.y = cfg.rotationY ?? 0;
@@ -241,12 +253,25 @@ export function createClimateMesh(scene: Scene, cfg: ClimateConfig): ClimateMesh
   led.parent = root;
   led.isPickable = false;
 
-  const hitbox = MeshBuilder.CreateBox(`climate_hitbox_${cfg.id}`, {
-    width: BODY_WIDTH + 0.1,
-    height: BODY_HEIGHT + 0.1,
-    depth: BODY_DEPTH + 0.1,
-  }, scene);
-  hitbox.position.z = BODY_DEPTH / 2;
+  let hitbox: Mesh;
+  if (options.touchHitbox) {
+    const height = BODY_HEIGHT / 2 + TOUCH_HITBOX.top + TOUCH_HITBOX.bottom;
+    hitbox = MeshBuilder.CreateBox(`climate_hitbox_${cfg.id}`, {
+      width: TOUCH_HITBOX.width,
+      height,
+      depth: TOUCH_HITBOX.depth,
+    }, scene);
+    // From the wall face (z = 0) into the room, top just above the body.
+    hitbox.position.y = BODY_HEIGHT / 2 + TOUCH_HITBOX.top - height / 2;
+    hitbox.position.z = TOUCH_HITBOX.depth / 2;
+  } else {
+    hitbox = MeshBuilder.CreateBox(`climate_hitbox_${cfg.id}`, {
+      width: BODY_WIDTH + 0.1,
+      height: BODY_HEIGHT + 0.1,
+      depth: BODY_DEPTH + 0.1,
+    }, scene);
+    hitbox.position.z = BODY_DEPTH / 2;
+  }
   hitbox.parent = root;
   hitbox.visibility = 0;
   hitbox.isPickable = true;

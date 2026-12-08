@@ -977,7 +977,7 @@ export default function Dashboard() {
 
       // Climate units (clickable split ACs → climate modal, airflow particles)
       for (const cl of floorCfg.climates || []) {
-        climateMeshMapRef.current[cl.id] = createClimateMesh(ctx.scene, cl);
+        climateMeshMapRef.current[cl.id] = createClimateMesh(ctx.scene, cl, { touchHitbox: true });
       }
 
       // Room sensors (floating temperature labels → history modal)
