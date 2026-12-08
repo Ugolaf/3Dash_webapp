@@ -48,12 +48,18 @@ The side panel stays hidden until you add a card; a floating **Settings** button
 
 Open **Settings > Edit Grid**, press **Add Card** and pick the **Action** type. The button calls a Home Assistant service when tapped:
 
-- **Start from** fills the card from a preset (open all shutters, close all shutters, perimeter alarm, away alarm, all lights off) and picks the matching entities from your Home Assistant. Check the targets before saving: a smart plug that drives a lamp is only included in *All lights off* when its name says so, and you can add or remove any entity.
+- **Start from** fills the card from a preset (open all shutters, close all shutters, perimeter alarm, alarm keypad, all lights off) and picks the matching entities from your Home Assistant. Check the targets before saving: a smart plug that drives a lamp is only included in *All lights off* when its name says so, and you can add or remove any entity.
 - **Icon** takes any Home Assistant icon such as `mdi:shield-lock`, with suggestions as you type, or a Lucide name. **Color** tints the button.
 - **Service** is *Turn on* by default (scripts, scenes, switches). A plain service like *Turn off* runs in each target's own domain, so one button can switch off `light.*` and `switch.*` entities together; **Other service…** accepts any `domain.service`.
 - **Follow entity** shows that entity's state under the title (for example *Armed away*) and lights the button up while it is in one of the **Highlighted when** states.
 
-No preset disarms an alarm, since disarming needs a code.
+### Alarm keypad
+
+Set **On tap** to **Open the alarm keypad** (or start from the *Alarm keypad* preset) and pick an `alarm_control_panel` entity. A tap then opens a sheet like the Alarmo card:
+
+- While disarmed, one button per arm mode the panel supports (for Alarmo: *Away* and *Home*). If a door or window blocks arming, the sheet lists the open sensors.
+- During the exit or entry delay, a countdown shows the seconds left.
+- While armed, a keypad asks for the code whenever Home Assistant requires one, then **Disarm**. Home Assistant checks the code; 3Dash never stores it. A wrong code shakes the keypad.
 
 ## SSL / HTTPS
 
