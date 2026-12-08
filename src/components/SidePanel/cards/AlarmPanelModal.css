@@ -1,0 +1,265 @@
+/* Alarm keypad sheet — same Liquid Glass shell as the entity modals */
+.alarm-modal {
+  --tile-color: var(--accent);
+  background-color: var(--surface-alpha);
+  background-image: var(--panel-dots);
+  background-size: var(--panel-dots-size);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  border: var(--panel-border-width) solid var(--panel-border);
+  border-radius: var(--corner-radius);
+  box-shadow: var(--glass-shadow);
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  font-family: var(--font);
+}
+
+.alarm-modal.is-triggered {
+  box-shadow: var(--glass-shadow), 0 0 0 2px color-mix(in srgb, var(--red) 60%, transparent);
+}
+
+.alarm-modal-bubble {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--tile-color) 18%, transparent);
+  color: var(--tile-color);
+  transition: background 0.3s var(--ease-out), color 0.3s var(--ease-out);
+}
+
+.alarm-modal-bubble.is-armed {
+  background: var(--tile-color);
+  color: #fff;
+}
+
+.alarm-modal-state {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 1px;
+}
+
+.alarm-modal-delay {
+  font-variant-numeric: tabular-nums;
+}
+
+.alarm-modal-body {
+  padding: 8px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Exit / entry delay */
+.alarm-countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0 2px;
+}
+
+.alarm-countdown-value {
+  font-family: var(--font-rounded);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tile-color);
+}
+
+.alarm-countdown-label {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Sensors that blocked arming */
+.alarm-sensors {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--orange) 14%, transparent);
+  color: var(--orange);
+}
+
+.alarm-sensors > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.alarm-sensors-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.alarm-sensors ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* Code entry */
+.alarm-code {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.alarm-code-dots {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.alarm-code-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.alarm-code-placeholder {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.alarm-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  justify-content: center;
+  gap: 12px 20px;
+}
+
+.alarm-key {
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--text);
+  font-family: var(--font-rounded);
+  font-size: 26px;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background 0.15s, transform 0.15s var(--ease-out);
+}
+
+.alarm-key:active:not(:disabled) {
+  background: var(--fill-strong);
+  transform: scale(0.94);
+}
+
+.alarm-key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.alarm-key-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--muted);
+}
+
+.alarm-code-text {
+  width: 100%;
+  background: var(--fill);
+  border: none;
+  border-radius: 12px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  padding: 12px 14px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.alarm-code-text:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.alarm-hint {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.alarm-error {
+  min-height: 18px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--red);
+}
+
+.alarm-error:empty {
+  min-height: 0;
+  margin-top: -12px;
+}
+
+/* Arm / disarm buttons */
+.alarm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.alarm-action {
+  flex: 1;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 999px;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.2s, transform 0.2s var(--ease-out), background 0.2s;
+}
+
+.alarm-action:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.alarm-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.alarm-action-arm {
+  background: color-mix(in srgb, var(--tile-color) 18%, transparent);
+  color: var(--tile-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .alarm-action-arm:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--tile-color) 26%, transparent);
+  }
+}
+
+.alarm-action-disarm {
+  background: var(--green);
+  color: #fff;
+}
+
+.alarm-shake {
+  animation: shake 0.4s ease-out;
+}

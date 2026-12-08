@@ -2,12 +2,17 @@ import { useState, useEffect } from 'react';
 import { GridLayout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
-import type { SidePanelConfig, SidePanelCard, HAState, CardLayout, IndicatorCard } from '../../types';
+import type { SidePanelConfig, SidePanelCard, HAState, CardLayout, IndicatorCard, ScriptCard } from '../../types';
 import type { HALike } from '../../services/haWebSocket';
 import ScriptCardView from './cards/ScriptCardView';
 import IndicatorCardView from './cards/IndicatorCardView';
 import GraphCardView from './cards/GraphCardView';
 import IndicatorModal from './cards/IndicatorModal';
+import AlarmPanelModal from './cards/AlarmPanelModal';
+import { cardColorVar, cardFollowedEntity } from './cardActions';
+import { useDemoMode } from '../../contexts/DemoModeContext';
+import { useSimulationMode } from '../../contexts/SimulationModeContext';
+import { DEMO_ALARM_CODE } from '../../services/demoHAConnection';
 import '../SidePanel/CardPropertiesPanel.css';
 
 interface Props {
@@ -40,11 +45,24 @@ function useIsMobile() {
 export default function CardGrid({ config, ha, cardStates, width, editMode, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete }: Props) {
   const isMobile = useIsMobile();
   const [selectedIndicator, setSelectedIndicator] = useState<IndicatorCard | null>(null);
+  const [alarmCard, setAlarmCard] = useState<ScriptCard | null>(null);
+  const { demoMode } = useDemoMode();
+  const { simulationMode } = useSimulationMode();
 
   const renderCardContent = (card: typeof config.cards[number]) => {
     switch (card.type) {
       case 'script':
-        return <ScriptCardView card={card} ha={ha} state={card.stateEntityId ? cardStates[card.stateEntityId] : undefined} />;
+      {
+        const followed = cardFollowedEntity(card);
+        return (
+          <ScriptCardView
+            card={card}
+            ha={ha}
+            state={followed ? cardStates[followed] : undefined}
+            onOpenAlarm={editMode ? undefined : () => setAlarmCard(card)}
+          />
+        );
+      }
       case 'indicator':
         return (
           <div onClick={() => !editMode && setSelectedIndicator(card)} style={{ cursor: editMode ? undefined : 'pointer', width: '100%', height: '100%' }}>
@@ -99,6 +117,20 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
     onLayoutChange(layouts);
   };
 
+  const alarmModal = alarmCard?.alarmEntityId && (
+    <AlarmPanelModal
+      key={alarmCard.id}
+      entityId={alarmCard.alarmEntityId}
+      title={alarmCard.title}
+      icon={alarmCard.icon}
+      color={cardColorVar(alarmCard.color)}
+      state={cardStates[alarmCard.alarmEntityId]}
+      ha={ha}
+      hint={demoMode || simulationMode ? `Demo code: ${DEMO_ALARM_CODE}` : undefined}
+      onClose={() => setAlarmCard(null)}
+    />
+  );
+
   const modal = selectedIndicator && (
     <IndicatorModal
       card={selectedIndicator}
@@ -134,6 +166,7 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
           ))}
         </div>
         {modal}
+        {alarmModal}
       </>
     );
   }
@@ -163,6 +196,7 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
         ))}
       </GridLayout>
       {modal}
+      {alarmModal}
     </>
   );
 }

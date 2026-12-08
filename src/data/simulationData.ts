@@ -592,17 +592,16 @@ export const SIMULATION_CONFIG: AppConfig = {
         longPressEntityId: "script.perimeter_alarm_off",
         layout: { x: 0, y: 6, w: 2, h: 1 },
       },
+      // Opens the keypad sheet: arm Away / Home, code 1234 to disarm.
       {
-        id: "sim-action-away",
+        id: "sim-action-alarm",
         type: "script" as const,
-        title: "Away alarm",
+        title: "Alarm",
         showTitle: true,
         entityId: "alarm_control_panel.home",
         icon: "mdi:shield-lock",
         color: "red" as const,
-        action: { service: "alarm_control_panel.alarm_arm_away", entityIds: ["alarm_control_panel.home"] },
-        stateEntityId: "alarm_control_panel.home",
-        activeStates: ["armed_away", "arming", "pending", "triggered"],
+        alarmEntityId: "alarm_control_panel.home",
         layout: { x: 2, y: 6, w: 2, h: 1 },
       },
       {
@@ -620,7 +619,7 @@ export const SIMULATION_CONFIG: AppConfig = {
       {
         id: "sim-script-alarm",
         type: "script" as const,
-        title: "Alarm",
+        title: "Siren test",
         showTitle: true,
         entityId: "alarm_control_panel.home",
         icon: "mdi:alarm-light",

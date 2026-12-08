@@ -321,6 +321,8 @@ export interface HAState {
   entity_id: string;
   state: string;
   attributes: HAStateAttributes;
+  /** ISO time of the last state change (sent by Home Assistant, absent in some demo states). */
+  last_changed?: string;
 }
 
 // --- Network Speed Tubes ---
@@ -423,6 +425,8 @@ export interface ScriptCard extends BaseCard {
   stateEntityId?: string;
   /** States of `stateEntityId` that count as active (defaults to on / open / armed_*). */
   activeStates?: string[];
+  /** Alarm panel whose keypad sheet a tap opens instead of running the action. */
+  alarmEntityId?: string;
   longPressEntityId?: string;
   doublePressEntityId?: string;
 }

@@ -40,6 +40,11 @@ export async function runCardAction(ha: HALike, action: CardAction): Promise<voi
   ));
 }
 
+/** Entity whose state the tile shows: the followed entity, else the alarm it opens. */
+export function cardFollowedEntity(card: ScriptCard): string | undefined {
+  return card.stateEntityId || card.alarmEntityId || undefined;
+}
+
 const DEFAULT_ACTIVE_STATES = [
   'on', 'open', 'opening',
   'arming', 'pending', 'triggered',
@@ -111,6 +116,8 @@ export interface ActionPreset {
   targets: (entities: HAEntityOption[]) => string[];
   stateEntity?: (entities: HAEntityOption[]) => string | undefined;
   activeStates?: string[];
+  /** Makes the tap open the keypad sheet of this alarm panel instead of running the service. */
+  alarm?: (entities: HAEntityOption[]) => string | undefined;
 }
 
 const domainOf = (e: HAEntityOption) => e.entity_id.split('.')[0];
@@ -133,7 +140,7 @@ function lightLike(entities: HAEntityOption[]): string[] {
     .map(e => e.entity_id);
 }
 
-function awayAlarm(entities: HAEntityOption[]): string | undefined {
+function mainAlarm(entities: HAEntityOption[]): string | undefined {
   const panels = ofDomain(entities, 'alarm_control_panel').filter(e => !PERIMETER.test(text(e)));
   return (panels.find(e => e.entity_id.includes('alarmo')) ?? panels[0])?.entity_id;
 }
@@ -173,18 +180,14 @@ export const ACTION_PRESETS: ActionPreset[] = [
     activeStates: ['on'],
   },
   {
-    id: 'away_alarm',
-    label: 'Away alarm',
-    title: 'Away alarm',
+    id: 'alarm_panel',
+    label: 'Alarm keypad',
+    title: 'Alarm',
     icon: 'mdi:shield-lock',
     color: 'red',
-    service: 'alarm_control_panel.alarm_arm_away',
-    targets: es => {
-      const panel = awayAlarm(es);
-      return panel ? [panel] : [];
-    },
-    stateEntity: awayAlarm,
-    activeStates: ['armed_away', 'arming', 'pending', 'triggered'],
+    service: 'turn_on',
+    targets: () => [],
+    alarm: mainAlarm,
   },
   {
     id: 'lights_off',

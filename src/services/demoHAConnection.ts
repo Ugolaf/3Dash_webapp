@@ -126,8 +126,27 @@ const DEMO_SCRIPT_EFFECTS: Record<string, { entityId: string; state: string }> =
   "script.perimeter_alarm_off": { entityId: "input_boolean.perimeter_alarm", state: "off" },
 };
 
-/** How long a demo alarm panel stays "arming" before it reports armed. */
-const DEMO_ARMING_MS = 2000;
+/** Code the demo alarm panel accepts (shown under the keypad in demo and simulation). */
+export const DEMO_ALARM_CODE = "1234";
+
+/** Exit delay of the demo alarm panel, in seconds. */
+const DEMO_EXIT_DELAY = 10;
+
+/** Open door that makes the demo refuse "Home" arming, to show the open-sensors message. */
+const DEMO_OPEN_SENSOR = "binary_sensor.patio_door";
+
+/** Attributes shaped like Alarmo's: home + away + trigger, a code only to disarm. */
+function demoAlarmAttributes(state: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    friendly_name: "Alarm",
+    supported_features: 11,
+    code_arm_required: false,
+    code_format: state === "disarmed" ? null : "number",
+    open_sensors: null,
+    delay: null,
+    ...extra,
+  };
+}
 
 /**
  * Fake HA connection for demo mode.
@@ -140,6 +159,7 @@ export class DemoHAConnection {
   private disposed = false;
   private sensorInterval: number | null = null;
   private coverTimers = new Map<string, number>();
+  private alarmTimer: number | null = null;
 
   constructor(callbacks: HACallbacks) {
     this.callbacks = callbacks;
@@ -154,12 +174,18 @@ export class DemoHAConnection {
   ): void {
     if (this.disposed) return;
 
-    // Alarm panel starts disarmed; the sidebar button toggles it.
+    // Alarm panel starts disarmed, with an open door that blocks "Home" arming.
     if (alarmEntityId) {
       this.states.set(alarmEntityId, {
         entity_id: alarmEntityId,
-        state: 'disarmed',
-        attributes: {},
+        state: "disarmed",
+        attributes: demoAlarmAttributes("disarmed"),
+        last_changed: new Date().toISOString(),
+      });
+      this.states.set(DEMO_OPEN_SENSOR, {
+        entity_id: DEMO_OPEN_SENSOR,
+        state: "on",
+        attributes: { friendly_name: "Patio door", device_class: "door" },
       });
     }
 
@@ -295,20 +321,31 @@ export class DemoHAConnection {
       return;
     }
 
-    // Alarm panel: arm away / disarm behave like Alarmo; any other press
-    // toggles disarmed ↔ triggered so the demo can show the red alarm mode.
+    // Alarm panel behaves like Alarmo: a refused command (wrong code, open
+    // sensor) succeeds and leaves the state as it was. Any other press toggles
+    // disarmed ↔ triggered so the demo can show the red alarm mode.
     if (domain === "alarm_control_panel") {
       const current = this.states.get(entityId);
-      if (service === "alarm_arm_away") {
-        this.updateState(entityId, "arming", {});
-        window.setTimeout(() => {
-          if (!this.disposed) this.updateState(entityId, "armed_away", {});
-        }, DEMO_ARMING_MS);
+      if (service === "alarm_arm_away" || service === "alarm_arm_home") {
+        if (current?.state !== "disarmed") return;
+        if (service === "alarm_arm_home" && this.states.get(DEMO_OPEN_SENSOR)?.state === "on") {
+          this.updateState(entityId, "disarmed", demoAlarmAttributes("disarmed", { open_sensors: { [DEMO_OPEN_SENSOR]: "on" } }));
+          return;
+        }
+        const armed = service === "alarm_arm_away" ? "armed_away" : "armed_home";
+        this.updateState(entityId, "arming", demoAlarmAttributes("arming", { arm_mode: armed, delay: DEMO_EXIT_DELAY }));
+        this.clearAlarmTimer();
+        this.alarmTimer = window.setTimeout(() => {
+          if (!this.disposed) this.updateState(entityId, armed, demoAlarmAttributes(armed, { arm_mode: armed }));
+        }, DEMO_EXIT_DELAY * 1000);
       } else if (service === "alarm_disarm") {
-        this.updateState(entityId, "disarmed", {});
+        if (data?.code !== DEMO_ALARM_CODE) return;
+        this.clearAlarmTimer();
+        this.updateState(entityId, "disarmed", demoAlarmAttributes("disarmed"));
       } else {
         const next = current?.state === "triggered" ? "disarmed" : "triggered";
-        this.updateState(entityId, next, {});
+        this.clearAlarmTimer();
+        this.updateState(entityId, next, demoAlarmAttributes(next));
       }
       return;
     }
@@ -454,6 +491,13 @@ export class DemoHAConnection {
     });
   }
 
+  private clearAlarmTimer(): void {
+    if (this.alarmTimer !== null) {
+      clearTimeout(this.alarmTimer);
+      this.alarmTimer = null;
+    }
+  }
+
   private stopTimer(entityId: string): void {
     const timer = this.coverTimers.get(entityId);
     if (timer !== undefined) {
@@ -467,7 +511,13 @@ export class DemoHAConnection {
     state: string,
     attributes: Record<string, unknown>,
   ): void {
-    const newState: HAState = { entity_id: entityId, state, attributes };
+    // Like HA, last_changed only moves when the state itself changes.
+    const previous = this.states.get(entityId);
+    const lastChanged =
+      previous?.state === state && previous.last_changed
+        ? previous.last_changed
+        : new Date().toISOString();
+    const newState: HAState = { entity_id: entityId, state, attributes, last_changed: lastChanged };
     this.states.set(entityId, newState);
     persistStates(this.states);
     this.callbacks.onStateChanged?.(entityId, newState);
@@ -525,6 +575,7 @@ export class DemoHAConnection {
     }
     for (const timer of this.coverTimers.values()) clearInterval(timer);
     this.coverTimers.clear();
+    this.clearAlarmTimer();
     this.states.clear();
   }
 }

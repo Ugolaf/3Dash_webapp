@@ -15,6 +15,8 @@ interface Props {
 }
 
 type CardType = 'script' | 'indicator' | 'graph';
+/** What tapping an action card does: run its service, or open an alarm keypad sheet. */
+type TapMode = 'action' | 'alarm';
 
 const PERIODS = ['1h', '6h', '12h', '24h', '2d', '7d'];
 
@@ -32,6 +34,8 @@ interface Fields {
   w: string;
   h: string;
   color: CardColor | '';
+  tapMode: TapMode;
+  alarmEntityId: string;
   service: string;
   targets: string[];
   stateEntityId: string;
@@ -55,6 +59,20 @@ function buildCard(id: string, f: Fields, x: number, y: number): SidePanelCard {
 
   switch (f.type) {
     case 'script': {
+      const common = {
+        id, type: 'script' as const, title, showTitle: f.showTitle,
+        icon: f.icon.trim() || undefined,
+        color: f.color || undefined,
+        activeStates: splitList(f.activeStates).length ? splitList(f.activeStates) : undefined,
+        longPressEntityId: f.longPressEntityId.trim() || undefined,
+        doublePressEntityId: f.doublePressEntityId.trim() || undefined,
+        layout,
+      };
+      if (f.tapMode === 'alarm') {
+        const alarm = f.alarmEntityId.trim();
+        // The tile follows the alarm it opens, so no separate status entity.
+        return { ...common, entityId: alarm, alarmEntityId: alarm };
+      }
       const targets = f.targets.map(t => t.trim()).filter(Boolean);
       const service = f.service.trim() || 'turn_on';
       const activeStates = splitList(f.activeStates);
@@ -126,6 +144,8 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     card?.type === 'graph' ? String(card.refreshInterval ?? '') : '',
   );
   const [color, setColor] = useState<CardColor | ''>(script?.color ?? '');
+  const [tapMode, setTapMode] = useState<TapMode>(script?.alarmEntityId ? 'alarm' : 'action');
+  const [alarmEntityId, setAlarmEntityId] = useState(script?.alarmEntityId ?? '');
   const [service, setService] = useState(script?.action?.service ?? 'turn_on');
   const [customService, setCustomService] = useState(!isKnownService(service));
   const [targets, setTargets] = useState<string[]>(() => initialTargets(card));
@@ -155,6 +175,8 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     setPeriod('24h');
     setRefreshInterval('');
     setColor('');
+    setTapMode('action');
+    setAlarmEntityId('');
     setService('turn_on');
     setCustomService(false);
     setTargets([]);
@@ -167,9 +189,9 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
 
   const fields = useMemo<Fields>(() => ({
     type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
-    w, h, color, service, targets, stateEntityId, activeStates, longPressEntityId, doublePressEntityId,
+    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, longPressEntityId, doublePressEntityId,
   }), [type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
-    w, h, color, service, targets, stateEntityId, activeStates, longPressEntityId, doublePressEntityId]);
+    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, longPressEntityId, doublePressEntityId]);
 
   // Push live preview to parent on every field change (edit mode only)
   const emitPreview = useCallback(() => {
@@ -188,6 +210,8 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     setTitle(p.title);
     setIcon(p.icon);
     setColor(p.color);
+    setTapMode(p.alarm ? 'alarm' : 'action');
+    setAlarmEntityId(p.alarm?.(haEntities) ?? '');
     setService(p.service);
     setCustomService(!isKnownService(p.service));
     setTargets(p.targets(haEntities));
@@ -196,9 +220,14 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
   };
 
   const canSave = title.trim() !== '' && (
-    type === 'script'
-      ? targets.length > 0 && service.trim() !== ''
-      : entityId.trim() !== ''
+    type !== 'script' ? entityId.trim() !== ''
+      : tapMode === 'alarm' ? alarmEntityId.trim() !== ''
+      : targets.length > 0 && service.trim() !== ''
+  );
+
+  const alarmPanels = useMemo(
+    () => haEntities.filter(e => e.entity_id.startsWith('alarm_control_panel.')),
+    [haEntities],
   );
 
   const handleSave = () => {
@@ -288,42 +317,66 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
                 </div>
               </div>
 
-              <div className="card-props-section">Tap Action</div>
+              <div className="card-props-section">Tap</div>
               <div className="card-props-field">
-                <label>Service</label>
-                <select
-                  value={customService ? 'custom' : service}
-                  onChange={e => {
-                    const v = e.target.value;
-                    setCustomService(v === 'custom');
-                    setService(v === 'custom' ? '' : v);
-                  }}
-                >
-                  {ACTION_SERVICES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-                  <option value="custom">Other service…</option>
+                <label>On tap</label>
+                <select value={tapMode} onChange={e => setTapMode(e.target.value as TapMode)}>
+                  <option value="action">Run an action</option>
+                  <option value="alarm">Open the alarm keypad</option>
                 </select>
-                {customService && (
-                  <input value={service} onChange={e => setService(e.target.value)} placeholder="domain.service" spellCheck={false} />
-                )}
-              </div>
-              <div className="card-props-field">
-                <label>Targets{targets.length > 1 ? ` (${targets.length})` : ''}</label>
-                <TargetList targets={targets} onChange={setTargets} entities={haEntities} />
-                {preset && targets.length === 0 && (
-                  <span className="card-props-hint">No matching entity found — add the targets here.</span>
-                )}
               </div>
 
-              <div className="card-props-section">Status</div>
-              <div className="card-props-field">
-                <label>Follow entity (optional)</label>
-                <EntityPicker value={stateEntityId} onChange={setStateEntityId} placeholder="alarm_control_panel.home" entities={haEntities} />
-              </div>
-              {stateEntityId.trim() && (
-                <div className="card-props-field">
-                  <label>Highlighted when</label>
-                  <input value={activeStates} onChange={e => setActiveStates(e.target.value)} placeholder="on, open, armed_away…" spellCheck={false} />
-                </div>
+              {tapMode === 'alarm' ? (
+                <>
+                  <div className="card-props-field">
+                    <label>Alarm panel</label>
+                    <EntityPicker value={alarmEntityId} onChange={setAlarmEntityId} placeholder="alarm_control_panel.alarmo" entities={alarmPanels} />
+                    <span className="card-props-hint">Arms with the panel's modes and asks for the code when Home Assistant requires it. The tile shows the alarm state.</span>
+                  </div>
+                  <div className="card-props-field">
+                    <label>Highlighted when (optional)</label>
+                    <input value={activeStates} onChange={e => setActiveStates(e.target.value)} placeholder="armed_away, armed_home, arming…" spellCheck={false} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="card-props-field">
+                    <label>Service</label>
+                    <select
+                      value={customService ? 'custom' : service}
+                      onChange={e => {
+                        const v = e.target.value;
+                        setCustomService(v === 'custom');
+                        setService(v === 'custom' ? '' : v);
+                      }}
+                    >
+                      {ACTION_SERVICES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                      <option value="custom">Other service…</option>
+                    </select>
+                    {customService && (
+                      <input value={service} onChange={e => setService(e.target.value)} placeholder="domain.service" spellCheck={false} />
+                    )}
+                  </div>
+                  <div className="card-props-field">
+                    <label>Targets{targets.length > 1 ? ` (${targets.length})` : ''}</label>
+                    <TargetList targets={targets} onChange={setTargets} entities={haEntities} />
+                    {preset && targets.length === 0 && (
+                      <span className="card-props-hint">No matching entity found — add the targets here.</span>
+                    )}
+                  </div>
+
+                  <div className="card-props-section">Status</div>
+                  <div className="card-props-field">
+                    <label>Follow entity (optional)</label>
+                    <EntityPicker value={stateEntityId} onChange={setStateEntityId} placeholder="alarm_control_panel.home" entities={haEntities} />
+                  </div>
+                  {stateEntityId.trim() && (
+                    <div className="card-props-field">
+                      <label>Highlighted when</label>
+                      <input value={activeStates} onChange={e => setActiveStates(e.target.value)} placeholder="on, open, armed_away…" spellCheck={false} />
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="card-props-section">Long Press Action</div>

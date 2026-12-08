@@ -94,6 +94,7 @@ function sidePanelEntityIds(panel: SidePanelConfig | undefined): Set<string> {
     if (c.entityId) ids.add(c.entityId);
     if (c.type === 'indicator' && c.climateEntityId) ids.add(c.climateEntityId);
     if (c.type === 'script' && c.stateEntityId) ids.add(c.stateEntityId);
+    if (c.type === 'script' && c.alarmEntityId) ids.add(c.alarmEntityId);
   }
   return ids;
 }

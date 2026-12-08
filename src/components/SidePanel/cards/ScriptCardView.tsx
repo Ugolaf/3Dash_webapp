@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { Loader2, Check, X } from 'lucide-react';
 import type { CardAction, HAState, ScriptCard } from '../../../types';
 import type { HALike } from '../../../services/haWebSocket';
-import { cardColorVar, cardTapAction, isCardActive, runCardAction, stateLabel } from '../cardActions';
+import { cardColorVar, cardFollowedEntity, cardTapAction, isCardActive, runCardAction, stateLabel } from '../cardActions';
 import CardIcon from './CardIcon';
 
 type FeedbackState = 'idle' | 'loading' | 'success' | 'error';
@@ -15,11 +15,13 @@ const LONG_PRESS_DELAY = 500;
 interface Props {
   card: ScriptCard;
   ha: HALike | null;
-  /** State of `card.stateEntityId`, when the card follows one. */
+  /** State of the entity the card follows (see `cardFollowedEntity`). */
   state?: HAState;
+  /** Opens the alarm keypad sheet; tapping an alarm card calls this instead of running an action. */
+  onOpenAlarm?: () => void;
 }
 
-export default function ScriptCardView({ card, ha, state }: Props) {
+export default function ScriptCardView({ card, ha, state, onOpenAlarm }: Props) {
   const [feedback, setFeedback] = useState<FeedbackState>('idle');
   const feedbackTimer = useRef<ReturnType<typeof setTimeout>>();
   const tapTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -43,8 +45,10 @@ export default function ScriptCardView({ card, ha, state }: Props) {
   const turnOn = useCallback((entityId: string) => run({ service: 'turn_on', entityIds: [entityId] }), [run]);
 
   const handleTap = useCallback(() => {
-    run(cardTapAction(card));
-  }, [card, run]);
+    // An alarm card only ever opens its keypad (never in grid edit mode, where there is no handler).
+    if (card.alarmEntityId) onOpenAlarm?.();
+    else run(cardTapAction(card));
+  }, [card, run, onOpenAlarm]);
 
   const handleDoubleTap = useCallback(() => {
     if (card.doublePressEntityId) {
@@ -115,8 +119,9 @@ export default function ScriptCardView({ card, ha, state }: Props) {
     }
   };
 
-  const active = !!card.stateEntityId && isCardActive(card, state);
-  const status = card.stateEntityId && state ? stateLabel(state.state) : undefined;
+  const followed = cardFollowedEntity(card);
+  const active = !!followed && isCardActive(card, state);
+  const status = followed && state ? stateLabel(state.state) : undefined;
   const classes = [
     'script-card',
     active && 'is-active',
@@ -134,7 +139,8 @@ export default function ScriptCardView({ card, ha, state }: Props) {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
         disabled={!ha || feedback === 'loading'}
-        aria-pressed={card.stateEntityId ? active : undefined}
+        aria-pressed={followed && !card.alarmEntityId ? active : undefined}
+        aria-haspopup={card.alarmEntityId ? 'dialog' : undefined}
         title={card.showTitle === false ? card.title : undefined}
       >
         <span className="script-card-bubble">{renderIcon()}</span>
