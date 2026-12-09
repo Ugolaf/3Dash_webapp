@@ -215,6 +215,44 @@ export interface AlarmConfig {
   activeStates?: string[];
 }
 
+// --- Perimeter (outdoor detection zones, doorbell, gate path) ---
+
+/**
+ * Ground sector fanning out from a detector. The bound entity's domain picks the
+ * behaviour: `event.*` (a doorbell) pulses for a while after each new event and
+ * raises the doorbell banner; anything else (binary_sensor.*) is lit while 'on'.
+ */
+export interface PerimeterZoneConfig {
+  id: string;
+  label: string;
+  entityId: string;
+  /** Sector apex on the ground (world coordinates). */
+  position: LightPosition;
+  /** Facing yaw in radians; 0 points the sector along +Z. */
+  rotationY: number;
+  /** Full opening angle in radians; 2π draws a full disc (360° cameras). */
+  angle: number;
+  /** Radius in metres. */
+  range: number;
+  /** Camera opened when the zone, or its doorbell banner, is tapped. */
+  cameraEntityId?: string;
+}
+
+/** Path drawn on the ground while an HA timer runs (e.g. authorised gate passage). */
+export interface GatePathConfig {
+  id: string;
+  label: string;
+  timerEntityId: string;
+  /** Ground points in walking order (gate first); drawn once there are two. */
+  points: LightPosition[];
+}
+
+/** App-wide perimeter settings. */
+export interface PerimeterConfig {
+  /** Entities that arm the zones (input_boolean, alarm_control_panel…): armed if any is. */
+  armedBy: string[];
+}
+
 // --- Floors & Staircases (multi-floor navigation) ---
 
 export interface StaircaseConfig {
@@ -256,6 +294,8 @@ export interface FloorConfig {
   cameras?: CameraConfig[];
   climates?: ClimateConfig[];
   roomSensors?: RoomSensorConfig[];
+  perimeterZones?: PerimeterZoneConfig[];
+  gatePaths?: GatePathConfig[];
 }
 
 export interface AppConfig {
@@ -280,6 +320,8 @@ export interface AppConfig {
   activeFloorId?: string;
   /** Optional scene-wide alarm (red blink) driven by an HA state. */
   alarm?: AlarmConfig;
+  /** What arms the perimeter zones (they turn orange). */
+  perimeter?: PerimeterConfig;
 }
 
 export interface HASettings {
@@ -305,6 +347,7 @@ export interface FullConfig {
   floors?: FloorConfig[];
   activeFloorId?: string;
   alarm?: AlarmConfig;
+  perimeter?: PerimeterConfig;
 }
 
 export interface HAStateAttributes {

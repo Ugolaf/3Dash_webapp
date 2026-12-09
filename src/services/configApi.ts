@@ -54,6 +54,7 @@ export function updateConfig(data: {
   floors?: import('../types').FloorConfig[];
   activeFloorId?: string;
   alarm?: import('../types').AlarmConfig;
+  perimeter?: import('../types').PerimeterConfig;
 }): void {
   if (isSimulationActive()) {
     // Update in-memory override so the UI reacts, but never persist

@@ -1,0 +1,102 @@
+/* Liquid Glass pill under the floor switcher; above the alarm banner's slot so both stay readable */
+.doorbell-banner {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 44;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 32px);
+  padding: 8px 8px 8px 10px;
+  border-radius: 999px;
+  background: var(--side-panel-bg);
+  border: var(--panel-border-width) solid var(--panel-border);
+  box-shadow: var(--glass-shadow), 0 0 0 3px color-mix(in srgb, var(--teal) 35%, transparent);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  color: var(--text);
+  animation: doorbell-in 0.35s var(--ease-out);
+}
+
+.doorbell-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  animation: doorbell-ring 1.2s ease-in-out infinite;
+}
+
+.doorbell-banner-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.doorbell-banner-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.doorbell-banner-label {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doorbell-banner-live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.doorbell-banner-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes doorbell-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes doorbell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  10%, 30% { transform: rotate(-14deg); }
+  20%, 40% { transform: rotate(14deg); }
+  50% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doorbell-banner,
+  .doorbell-banner-icon {
+    animation: none;
+  }
+}

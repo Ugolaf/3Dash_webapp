@@ -187,6 +187,16 @@
   line-height: 2;
 }
 
+/* Section heading inside a list that mixes entity kinds (Perimeter: zones + paths) */
+.list-group-label {
+  padding: 10px 12px 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* Drag handle */
 .light-item-drag {
   color: var(--border2);

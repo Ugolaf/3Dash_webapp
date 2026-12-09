@@ -50,8 +50,22 @@ import {
   applyRoomSensorState,
   type RoomSensorMeshMap,
 } from '../../babylon/RoomSensorMeshFactory';
+import {
+  createPerimeterZoneMesh,
+  removePerimeterZoneMesh,
+  applyPerimeterZoneVisual,
+  type PerimeterZoneMeshMap,
+} from '../../babylon/PerimeterMeshFactory';
+import {
+  createGatePathMesh,
+  removeGatePathMesh,
+  applyGatePathState,
+  type GatePathMeshMap,
+} from '../../babylon/GatePathMeshFactory';
+import { isEventEntity, isFreshEvent, isPerimeterArmed, resolveZoneVisual, DOORBELL_BANNER_MS, DOORBELL_PULSE_MS } from '../../utils/perimeter';
+import DoorbellBanner from '../../components/DoorbellBanner';
 import { getConfig, updateConfig, getModelBlob } from '../../services/configApi';
-import { getActiveFloor, getFloors, isOverviewFloor, collectAllEntityIds, findLightConfig, findCoverConfig, findDisplayConfig, findTubeConfig, findCameraConfig, findClimateConfig, findRoomSensorConfig } from '../../utils/floors';
+import { getActiveFloor, getFloors, isOverviewFloor, collectAllEntityIds, findLightConfig, findCoverConfig, findDisplayConfig, findTubeConfig, findCameraConfig, findClimateConfig, findRoomSensorConfig, findPerimeterZoneConfig } from '../../utils/floors';
 import type { FloorConfig, CameraConfig, ClimateConfig, RoomSensorConfig } from '../../types';
 import { getEntityCache, setEntityCache } from '../../services/entityCache';
 import type { HAEntityOption } from '../../components/EntityPicker';
@@ -156,6 +170,9 @@ export default function Dashboard() {
   /** True while the configured HA alarm entity is in an active state. */
   const [alarmActive, setAlarmActive] = useState(false);
 
+  /** Last doorbell ring, shown as a banner until dismissed or DOORBELL_BANNER_MS. */
+  const [doorbellBanner, setDoorbellBanner] = useState<{ label: string; cameraEntityId?: string; at: number } | null>(null);
+
   const [remoteModalVisible, setRemoteModalVisible] = useState(false);
   const [remoteModalEntityId, setRemoteModalEntityId] = useState<string | null>(null);
   const [remoteModalLabel, setRemoteModalLabel] = useState('');
@@ -220,6 +237,12 @@ export default function Dashboard() {
   const cameraMeshMapRef = useRef<CameraMeshMap>({});
   const climateMeshMapRef = useRef<ClimateMeshMap>({});
   const roomSensorMeshMapRef = useRef<RoomSensorMeshMap>({});
+  const perimeterZoneMeshMapRef = useRef<PerimeterZoneMeshMap>({});
+  const gatePathMeshMapRef = useRef<GatePathMeshMap>({});
+  /** Doorbell zone id → time (ms) its pulse ends. Kept outside the meshes so it survives floor switches. */
+  const doorbellPulseUntilRef = useRef<Record<string, number>>({});
+  /** Timers that end doorbell pulses; cleared on unmount. */
+  const doorbellTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   /** Every mesh imported by loadModel (incl. __root__) — disposed on teardown. */
   const importedMeshesRef = useRef<AbstractMesh[]>([]);
   /** Shadow-wall meshes for the current floor — disposed on teardown. */
@@ -800,6 +823,78 @@ export default function Dashboard() {
     }
   }, []);
 
+  /** Recolor every resident zone from the arming sources, its detector and any doorbell pulse. */
+  const applyPerimeterZones = useCallback(() => {
+    const scene = sceneCtxRef.current?.scene;
+    if (!scene) return;
+    const states = lastStatesRef.current;
+    // Live config, so a Settings change applies without reconnecting
+    const armed = isPerimeterArmed(configRef.current?.perimeter?.armedBy, states);
+    const now = Date.now();
+    for (const entry of Object.values(perimeterZoneMeshMapRef.current)) {
+      const { id, entityId } = entry.config;
+      const active = isEventEntity(entityId)
+        ? (doorbellPulseUntilRef.current[id] ?? 0) > now
+        : states[entityId]?.state === 'on';
+      applyPerimeterZoneVisual(scene, entry, resolveZoneVisual(armed, active));
+    }
+  }, []);
+
+  /**
+   * A doorbell rang: pulse its zones (on any floor — the pulse resumes if that floor is
+   * shown before it ends) and raise the banner. Old events replayed on (re)connect are ignored.
+   */
+  const handleDoorbellEvent = useCallback((entityId: string, prev: HAState | undefined, next: HAState) => {
+    const config = configRef.current;
+    if (!config || !isFreshEvent(prev, next, Date.now())) return;
+    const zones = collectAllEntityIds(config).perimeterZones.filter((z) => z.entityId === entityId);
+    if (zones.length === 0) return;
+
+    const until = Date.now() + DOORBELL_PULSE_MS;
+    for (const z of zones) doorbellPulseUntilRef.current[z.id] = until;
+    applyPerimeterZones();
+    const timer = setTimeout(() => {
+      doorbellTimersRef.current.delete(timer);
+      applyPerimeterZones();
+    }, DOORBELL_PULSE_MS + 50);
+    doorbellTimersRef.current.add(timer);
+
+    const withCamera = zones.find((z) => z.cameraEntityId) ?? zones[0];
+    setDoorbellBanner({ label: withCamera.label, cameraEntityId: withCamera.cameraEntityId, at: Date.now() });
+  }, [applyPerimeterZones]);
+
+  // Each ring restarts the banner's own countdown (keyed on `at`)
+  useEffect(() => {
+    if (!doorbellBanner) return;
+    const t = setTimeout(() => setDoorbellBanner(null), DOORBELL_BANNER_MS);
+    return () => clearTimeout(t);
+  }, [doorbellBanner?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const timers = doorbellTimersRef.current;
+    return () => {
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+    };
+  }, []);
+
+  /** Show/hide every resident gate path driven by this timer (all of them when no id is given). */
+  const applyGatePathsFor = useCallback((timerEntityId?: string) => {
+    const scene = sceneCtxRef.current?.scene;
+    if (!scene) return;
+    for (const entry of Object.values(gatePathMeshMapRef.current)) {
+      const id = entry.config.timerEntityId;
+      if (timerEntityId && id !== timerEntityId) continue;
+      applyGatePathState(scene, entry, lastStatesRef.current[id]);
+    }
+  }, []);
+
+  /** True when this entity can change how a resident zone looks (its detector or an arming source). */
+  const affectsPerimeter = useCallback((entityId: string) => {
+    if (configRef.current?.perimeter?.armedBy?.includes(entityId)) return true;
+    return Object.values(perimeterZoneMeshMapRef.current).some((e) => e.config.entityId === entityId);
+  }, []);
+
   /** Replay cached HA states onto the freshly-built floor's meshes. */
   const seedFloorFromCache = useCallback((floorCfg: FloorConfig) => {
     const states = lastStatesRef.current;
@@ -821,7 +916,9 @@ export default function Dashboard() {
       const { temperatureEntityId, humidityEntityId } = entry.config;
       applyRoomSensorState(entry, states[temperatureEntityId], humidityEntityId ? states[humidityEntityId] : undefined);
     }
-  }, [applyLightState, applyCoverState, applyClimateStates]);
+    applyPerimeterZones();
+    applyGatePathsFor();
+  }, [applyLightState, applyCoverState, applyClimateStates, applyPerimeterZones, applyGatePathsFor]);
 
   /**
    * Build a floor: load its model and create all of its entity meshes,
@@ -985,6 +1082,18 @@ export default function Dashboard() {
         roomSensorMeshMapRef.current[rs.id] = createRoomSensorMesh(ctx.scene, rs);
       }
 
+      // Perimeter zones (ground sectors lit by outdoor detectors / doorbell rings).
+      // Only zones with a camera take taps, so plain ones never steal a tap meant for the ground.
+      for (const z of floorCfg.perimeterZones || []) {
+        perimeterZoneMeshMapRef.current[z.id] = createPerimeterZoneMesh(ctx.scene, z, { pickable: !!z.cameraEntityId });
+      }
+
+      // Gate paths (shown while their timer runs)
+      for (const gp of floorCfg.gatePaths || []) {
+        const entry = createGatePathMesh(ctx.scene, gp);
+        if (entry) gatePathMeshMapRef.current[gp.id] = entry;
+      }
+
       // Weather: create once, re-point the cloud-shadow generator on later floors
       if (!weatherRef.current) {
         weatherRef.current = createWeatherEffects(ctx.scene, sunShadowGen ?? undefined);
@@ -1013,6 +1122,8 @@ export default function Dashboard() {
     Object.keys(cameraMeshMapRef.current).forEach((id) => removeCameraMesh(ctx.scene, cameraMeshMapRef.current, id));
     Object.keys(climateMeshMapRef.current).forEach((id) => removeClimateMesh(ctx.scene, climateMeshMapRef.current, id));
     Object.keys(roomSensorMeshMapRef.current).forEach((id) => removeRoomSensorMesh(roomSensorMeshMapRef.current, id));
+    Object.keys(perimeterZoneMeshMapRef.current).forEach((id) => removePerimeterZoneMesh(perimeterZoneMeshMapRef.current, id));
+    Object.keys(gatePathMeshMapRef.current).forEach((id) => removeGatePathMesh(gatePathMeshMapRef.current, id));
     for (const m of shadowWallMeshesRef.current) m.dispose();
     shadowWallMeshesRef.current = [];
     // Dispose the full imported hierarchy (incl. __root__), not just solids,
@@ -1159,11 +1270,12 @@ export default function Dashboard() {
       let pressedCameraId: string | null = null;
       let pressedClimateId: string | null = null;
       let pressedRoomSensorId: string | null = null;
+      let pressedPerimeterZoneId: string | null = null;
 
       ctx.scene.onPointerDown = (evt, pickResult) => {
         if (evt.button > 0) return;
         if (!pickResult.hit || !pickResult.pickedMesh) return;
-        const meta = pickResult.pickedMesh.metadata as { entityId?: string; displayId?: string; tubeId?: string; staircaseId?: string; cameraId?: string; climateId?: string; roomSensorId?: string } | null;
+        const meta = pickResult.pickedMesh.metadata as { entityId?: string; displayId?: string; tubeId?: string; staircaseId?: string; cameraId?: string; climateId?: string; roomSensorId?: string; perimeterZoneId?: string } | null;
 
         // Staircase click — immediate floor switch, no long-press
         if (meta?.staircaseId) {
@@ -1176,6 +1288,14 @@ export default function Dashboard() {
         // Camera click — immediate feed open, no long-press
         if (meta?.cameraId) {
           pressedCameraId = meta.cameraId;
+          pressStartX = evt.clientX;
+          pressStartY = evt.clientY;
+          return;
+        }
+
+        // Perimeter zone click — opens its camera, no long-press
+        if (meta?.perimeterZoneId) {
+          pressedPerimeterZoneId = meta.perimeterZoneId;
           pressStartX = evt.clientX;
           pressStartY = evt.clientY;
           return;
@@ -1256,6 +1376,17 @@ export default function Dashboard() {
             openClimateModal(pressedClimateId);
           }
           pressedClimateId = null;
+          return;
+        }
+
+        // Handle perimeter zone tap → open the zone's camera
+        if (pressedPerimeterZoneId) {
+          const dx = _evt.clientX - pressStartX;
+          const dy = _evt.clientY - pressStartY;
+          if (dx * dx + dy * dy <= MOVE_THRESHOLD * MOVE_THRESHOLD) {
+            openPerimeterZoneCamera(pressedPerimeterZoneId);
+          }
+          pressedPerimeterZoneId = null;
           return;
         }
 
@@ -1362,6 +1493,13 @@ export default function Dashboard() {
             pressedRoomSensorId = null;
           }
         }
+        if (pressedPerimeterZoneId) {
+          const dx = _evt.clientX - pressStartX;
+          const dy = _evt.clientY - pressStartY;
+          if (dx * dx + dy * dy > MOVE_THRESHOLD * MOVE_THRESHOLD) {
+            pressedPerimeterZoneId = null;
+          }
+        }
         if (pressedDisplayId) {
           const dx = _evt.clientX - pressStartX;
           const dy = _evt.clientY - pressStartY;
@@ -1385,8 +1523,8 @@ export default function Dashboard() {
             pressedEntity = null;
           }
         }
-        const meshMeta = pickResult.pickedMesh?.metadata as { entityId?: string; displayId?: string; tubeId?: string; staircaseId?: string; cameraId?: string } | null;
-        if (pickResult.hit && (meshMeta?.entityId || meshMeta?.displayId || meshMeta?.tubeId || meshMeta?.staircaseId || meshMeta?.cameraId)) {
+        const meshMeta = pickResult.pickedMesh?.metadata as { entityId?: string; displayId?: string; tubeId?: string; staircaseId?: string; cameraId?: string; perimeterZoneId?: string } | null;
+        if (pickResult.hit && (meshMeta?.entityId || meshMeta?.displayId || meshMeta?.tubeId || meshMeta?.staircaseId || meshMeta?.cameraId || meshMeta?.perimeterZoneId)) {
           canvas!.style.cursor = 'pointer';
         } else {
           canvas!.style.cursor = 'default';
@@ -1450,8 +1588,12 @@ export default function Dashboard() {
         if (entityId === cameraModalEntityIdRef.current) setCameraModalState(state);
         if (entityId === climateModalEntityIdRef.current) setClimateModalState(state);
         applyClimateFor(entityId, state);
+        const prevState = lastStatesRef.current[entityId];
         lastStatesRef.current[entityId] = state;
         applyRoomSensorsFor(entityId);
+        if (isEventEntity(entityId)) handleDoorbellEvent(entityId, prevState, state);
+        if (affectsPerimeter(entityId)) applyPerimeterZones();
+        if (entityId.startsWith('timer.')) applyGatePathsFor(entityId);
         const room = roomModalConfigRef.current;
         if (room?.temperatureEntityId === entityId) setRoomModalStates((prev) => ({ ...prev, temp: state }));
         if (room?.humidityEntityId === entityId) setRoomModalStates((prev) => ({ ...prev, humidity: state }));
@@ -1505,6 +1647,8 @@ export default function Dashboard() {
           if (panelEntities.has(state.entity_id)) newCardStates[state.entity_id] = state;
         });
         for (const state of states) applyRoomSensorsFor(state.entity_id);
+        applyPerimeterZones();
+        applyGatePathsFor();
         if (Object.keys(newCardStates).length > 0) {
           setCardStates(prev => ({ ...prev, ...newCardStates }));
         }
@@ -1557,7 +1701,12 @@ export default function Dashboard() {
           if (!sensorIds.includes(line.sensorId)) sensorIds.push(line.sensorId);
         }
       }
-      demo.start(allEntities.lights, sensorIds, allEntities.covers, config.alarm?.entityId);
+      const zoneEntityIds = [...new Set(allEntities.perimeterZones.map((z) => z.entityId))];
+      demo.start(allEntities.lights, sensorIds, allEntities.covers, config.alarm?.entityId, {
+        detectorIds: zoneEntityIds.filter((id) => !isEventEntity(id)),
+        eventIds: zoneEntityIds.filter(isEventEntity),
+        timerIds: [...new Set(allEntities.gatePaths.map((p) => p.timerEntityId))],
+      });
     } else {
       const haSettings = getSetting('connection').haSettings;
       const ha = new HAConnection(
@@ -1690,6 +1839,23 @@ export default function Dashboard() {
     setCameraModalState(lastStatesRef.current[cam.entityId] || null);
     setCameraModalVisible(true);
   }, []);
+
+  /**
+   * Open the feed of any camera entity, placed in 3D or not (perimeter zones and the
+   * doorbell banner point at outdoor cameras that have no dome on the model).
+   */
+  const openCameraForEntity = useCallback((entityId: string, label: string) => {
+    setCameraModalConfig({ id: `entity:${entityId}`, entityId, label, position: { x: 0, y: 0, z: 0 } });
+    setCameraModalState(lastStatesRef.current[entityId] || null);
+    setCameraModalVisible(true);
+  }, []);
+
+  const openPerimeterZoneCamera = useCallback((zoneId: string) => {
+    const config = configRef.current;
+    if (!config) return;
+    const zone = findPerimeterZoneConfig(config, zoneId);
+    if (zone?.cameraEntityId) openCameraForEntity(zone.cameraEntityId, zone.label);
+  }, [openCameraForEntity]);
 
   const handleCameraModalClose = useCallback(() => {
     setCameraModalVisible(false);
@@ -2198,6 +2364,18 @@ export default function Dashboard() {
           </>
         )}
 
+        {doorbellBanner && (
+          <DoorbellBanner
+            label={doorbellBanner.label}
+            onViewLive={doorbellBanner.cameraEntityId ? () => {
+              const camId = doorbellBanner.cameraEntityId;
+              if (camId) openCameraForEntity(camId, doorbellBanner.label);
+              setDoorbellBanner(null);
+            } : undefined}
+            onDismiss={() => setDoorbellBanner(null)}
+          />
+        )}
+
         <HUD
           latitude={configRef.current?.location.latitude ?? 43.6077}
           longitude={configRef.current?.location.longitude ?? 3.8766}
@@ -2355,6 +2533,12 @@ export default function Dashboard() {
             if (configRef.current) configRef.current.alarm = a;
             try { updateConfig({ alarm: a }); } catch (e) { console.warn('[Config] alarm save failed:', e); }
             if (!a) setAlarmActive(false);
+          }}
+          perimeter={configRef.current?.perimeter}
+          onPerimeterSave={(pc) => {
+            if (configRef.current) configRef.current.perimeter = pc;
+            try { updateConfig({ perimeter: pc }); } catch (e) { console.warn('[Config] perimeter save failed:', e); }
+            applyPerimeterZones();
           }}
           lightsOnCount={lightsOnCount}
           haStatus={haStatus}

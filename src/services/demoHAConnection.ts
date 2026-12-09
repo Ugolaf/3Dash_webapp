@@ -1,6 +1,7 @@
 import type { CoverConfig, HAState, LightConfig, LightType } from "../types";
 import type { HACallbacks } from "./haWebSocket";
 import { isSimulationActive } from "../contexts/SimulationModeContext";
+import { parseHADuration, timerRemainingMs } from "../utils/perimeter";
 
 const STORAGE_KEY = "demoLightStates";
 
@@ -126,6 +127,32 @@ const DEMO_SCRIPT_EFFECTS: Record<string, { entityId: string; state: string }> =
   "script.perimeter_alarm_off": { entityId: "input_boolean.perimeter_alarm", state: "off" },
 };
 
+/** Demo scripts that ring a doorbell (an HA event entity), standing in for a real button press. */
+const DEMO_SCRIPT_RINGS: Record<string, string> = {
+  "script.demo_ring_gate": "event.gate_ding",
+};
+
+const DEMO_SCRIPT_RINGS_IDS = Object.keys(DEMO_SCRIPT_RINGS);
+
+/** ms → Python timedelta text ("0:01:15"), the shape HA uses for timer attributes. */
+function formatTimedelta(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+/** Default length of a demo timer when timer.start gives no duration. */
+const DEMO_TIMER_DURATION = "0:02:00";
+
+/** Perimeter entities the demo should fake (see DemoHAConnection.start). */
+export interface DemoPerimeterEntities {
+  detectorIds: string[];
+  eventIds: string[];
+  timerIds: string[];
+}
+
 /** Code the demo alarm panel accepts (shown under the keypad in demo and simulation). */
 export const DEMO_ALARM_CODE = "1234";
 
@@ -160,6 +187,9 @@ export class DemoHAConnection {
   private sensorInterval: number | null = null;
   private coverTimers = new Map<string, number>();
   private alarmTimer: number | null = null;
+  private perimeterInterval: number | null = null;
+  /** Pending one-shot timeouts (motion resets, timer ends), cleared on dispose. */
+  private perimeterTimeouts = new Map<string, number>();
 
   constructor(callbacks: HACallbacks) {
     this.callbacks = callbacks;
@@ -171,8 +201,10 @@ export class DemoHAConnection {
     sensorEntityIds: string[],
     coverConfigs: CoverConfig[] = [],
     alarmEntityId?: string,
+    perimeter: DemoPerimeterEntities = { detectorIds: [], eventIds: [], timerIds: [] },
   ): void {
     if (this.disposed) return;
+    this.seedPerimeter(perimeter);
 
     // Alarm panel starts disarmed, with an open door that blocks "Home" arming.
     if (alarmEntityId) {
@@ -318,6 +350,13 @@ export class DemoHAConnection {
       await new Promise((r) => setTimeout(r, 1500));
       const effect = DEMO_SCRIPT_EFFECTS[entityId];
       if (effect && !this.disposed) this.updateState(effect.entityId, effect.state, {});
+      const ring = DEMO_SCRIPT_RINGS[entityId];
+      if (ring && !this.disposed) this.fireEvent(ring);
+      return;
+    }
+
+    if (domain === "timer") {
+      this.handleTimer(service, entityId, data);
       return;
     }
 
@@ -506,6 +545,89 @@ export class DemoHAConnection {
     }
   }
 
+  /** Seed detectors off, doorbells with no event yet and idle timers, then start random motion. */
+  private seedPerimeter({ detectorIds, eventIds, timerIds }: DemoPerimeterEntities): void {
+    for (const id of detectorIds) {
+      this.states.set(id, { entity_id: id, state: "off", attributes: { device_class: "motion" } });
+    }
+    for (const id of eventIds) {
+      this.states.set(id, {
+        entity_id: id,
+        state: "unknown",
+        attributes: { device_class: "doorbell", event_types: ["ding"], event_type: null },
+      });
+    }
+    for (const id of timerIds) {
+      this.states.set(id, { entity_id: id, state: "idle", attributes: { duration: DEMO_TIMER_DURATION, editable: true } });
+    }
+    for (const id of DEMO_SCRIPT_RINGS_IDS) {
+      this.states.set(id, { entity_id: id, state: "off", attributes: {} });
+    }
+
+    if (detectorIds.length === 0) return;
+    // Someone walks past a random detector every few seconds, so the demo shows pulses
+    this.perimeterInterval = window.setInterval(() => {
+      if (this.disposed || Math.random() < 0.25) return;
+      const id = detectorIds[Math.floor(Math.random() * detectorIds.length)];
+      if (this.states.get(id)?.state === "on") return;
+      this.updateState(id, "on", { device_class: "motion" });
+      this.schedule(id, 6000, () => this.updateState(id, "off", { device_class: "motion" }));
+    }, 6000);
+  }
+
+  /** An HA event entity's state is the ISO time of its last event. */
+  private fireEvent(entityId: string): void {
+    const current = this.states.get(entityId);
+    this.updateState(entityId, new Date().toISOString(), { ...(current?.attributes ?? {}), event_type: "ding" });
+  }
+
+  /** timer.start / pause / cancel / finish, with the attributes a real HA timer carries. */
+  private handleTimer(service: string, entityId: string, data?: Record<string, unknown>): void {
+    const current = this.states.get(entityId);
+    const duration = typeof data?.duration === "string" ? data.duration : String(current?.attributes.duration ?? DEMO_TIMER_DURATION);
+    const idle = () => {
+      this.clearScheduled(entityId);
+      this.updateState(entityId, "idle", { duration, editable: true });
+    };
+
+    if (service === "start") {
+      // Resuming a paused timer continues from what was left
+      const remaining = current?.state === "paused" && typeof current.attributes.remaining === "string"
+        ? current.attributes.remaining
+        : duration;
+      const ms = parseHADuration(remaining) ?? 120_000;
+      this.updateState(entityId, "active", {
+        duration,
+        editable: true,
+        remaining,
+        finishes_at: new Date(Date.now() + ms).toISOString(),
+      });
+      this.schedule(entityId, ms, idle);
+    } else if (service === "pause" && current?.state === "active") {
+      const left = timerRemainingMs(current, Date.now()) ?? 0;
+      this.clearScheduled(entityId);
+      this.updateState(entityId, "paused", { duration, editable: true, remaining: formatTimedelta(left) });
+    } else if (service === "cancel" || service === "finish") {
+      idle();
+    }
+  }
+
+  private schedule(key: string, ms: number, fn: () => void): void {
+    this.clearScheduled(key);
+    this.perimeterTimeouts.set(key, window.setTimeout(() => {
+      this.perimeterTimeouts.delete(key);
+      if (!this.disposed) fn();
+    }, ms));
+  }
+
+  private clearScheduled(key: string): void {
+    const t = this.perimeterTimeouts.get(key);
+    if (t !== undefined) {
+      clearTimeout(t);
+      this.perimeterTimeouts.delete(key);
+    }
+  }
+
   private updateState(
     entityId: string,
     state: string,
@@ -575,6 +697,12 @@ export class DemoHAConnection {
     }
     for (const timer of this.coverTimers.values()) clearInterval(timer);
     this.coverTimers.clear();
+    if (this.perimeterInterval != null) {
+      clearInterval(this.perimeterInterval);
+      this.perimeterInterval = null;
+    }
+    for (const t of this.perimeterTimeouts.values()) clearTimeout(t);
+    this.perimeterTimeouts.clear();
     this.clearAlarmTimer();
     this.states.clear();
   }

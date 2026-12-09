@@ -384,6 +384,72 @@ export const SIMULATION_CONFIG: AppConfig = {
           tintRadius: 2,
         },
       ],
+      // Live perimeter: outdoor detectors, a 360° camera and the gate doorbell
+      // (house x −9…0, z −10.24…1.43; garden path runs from the back door to the gate at z ≈ −23).
+      perimeterZones: [
+        {
+          id: "sim-zone-gate",
+          label: "Gate",
+          entityId: "binary_sensor.gate_motion",
+          position: { x: -2.5, y: 0.02, z: -23.2 },
+          rotationY: 0,
+          angle: (70 * Math.PI) / 180,
+          range: 7,
+          cameraEntityId: "camera.gate",
+        },
+        {
+          id: "sim-zone-street",
+          label: "Street",
+          entityId: "binary_sensor.street_motion",
+          position: { x: -4.5, y: 0.02, z: 1.6 },
+          rotationY: 0,
+          angle: (110 * Math.PI) / 180,
+          range: 5,
+          cameraEntityId: "camera.street",
+        },
+        {
+          id: "sim-zone-side",
+          label: "Side",
+          entityId: "binary_sensor.side_motion",
+          position: { x: -9.1, y: 0.02, z: -5 },
+          rotationY: -Math.PI / 2,
+          angle: (100 * Math.PI) / 180,
+          range: 6,
+        },
+        {
+          id: "sim-zone-garden",
+          label: "Garden 360",
+          entityId: "binary_sensor.garden_person",
+          position: { x: -11, y: 0.02, z: -16 },
+          rotationY: 0,
+          angle: 2 * Math.PI,
+          range: 4.5,
+          cameraEntityId: "camera.garden_360",
+        },
+        {
+          id: "sim-zone-bell",
+          label: "Gate bell",
+          entityId: "event.gate_ding",
+          position: { x: -2.5, y: 0.02, z: -23.8 },
+          rotationY: 0,
+          angle: 2 * Math.PI,
+          range: 1.2,
+          cameraEntityId: "camera.gate",
+        },
+      ],
+      // Authorised passage: drawn from the gate to the garden door while the timer runs.
+      gatePaths: [
+        {
+          id: "sim-path-gate",
+          label: "Gate pass",
+          timerEntityId: "timer.gate_pass",
+          points: [
+            { x: -2.5, y: 0.03, z: -23.2 },
+            { x: -2.5, y: 0.03, z: -16.5 },
+            { x: -2.5, y: 0.03, z: -10.7 },
+          ],
+        },
+      ],
     },
     {
       id: "ground",
@@ -645,11 +711,38 @@ export const SIMULATION_CONFIG: AppConfig = {
         icon: "Clapperboard",
         layout: { x: 2, y: 8, w: 2, h: 1 },
       },
+      // Perimeter demo: ring the gate doorbell, start the authorised-passage timer.
+      {
+        id: "sim-action-ring",
+        type: "script" as const,
+        title: "Ring the gate",
+        showTitle: true,
+        entityId: "script.demo_ring_gate",
+        icon: "mdi:doorbell",
+        color: "teal" as const,
+        layout: { x: 0, y: 9, w: 2, h: 1 },
+      },
+      {
+        id: "sim-action-gate-pass",
+        type: "script" as const,
+        title: "Gate pass",
+        showTitle: true,
+        entityId: "timer.gate_pass",
+        icon: "mdi:gate-open",
+        color: "green" as const,
+        action: { service: "timer.start", entityIds: ["timer.gate_pass"] },
+        stateEntityId: "timer.gate_pass",
+        activeStates: ["active"],
+        layout: { x: 2, y: 9, w: 2, h: 1 },
+      },
     ],
   },
   alarm: {
     entityId: "alarm_control_panel.home",
     activeStates: ["triggered"],
+  },
+  perimeter: {
+    armedBy: ["input_boolean.perimeter_alarm", "alarm_control_panel.home"],
   },
 };
 

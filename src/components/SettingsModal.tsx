@@ -7,7 +7,8 @@ import {
   Github, HeartHandshake, Scale,
 } from 'lucide-react';
 import { buildWsUrl, type HAConnectionStatus } from '../services/haWebSocket';
-import type { HASettings, AlarmConfig } from '../types';
+import type { HASettings, AlarmConfig, PerimeterConfig } from '../types';
+import { parseEntityList } from '../utils/perimeter';
 import { getConfig, resetConfig, updateConfig, exportBackup, importBackup } from '../services/configApi';
 import { clearSettings, getSetting, getSettings, updateSettings } from '../services/settingsStore';
 import { useDemoMode } from '../contexts/DemoModeContext';
@@ -88,6 +89,10 @@ interface Props {
   alarm?: AlarmConfig;
   onAlarmSave: (alarm: AlarmConfig | undefined) => void;
 
+  /* Perimeter zones arming (they turn orange while any of these is armed) */
+  perimeter?: PerimeterConfig;
+  onPerimeterSave: (perimeter: PerimeterConfig | undefined) => void;
+
   /* Status */
   lightsOnCount: number;
   haStatus: HAConnectionStatus;
@@ -142,6 +147,8 @@ export default function SettingsModal({
   onHASettingsSave,
   alarm,
   onAlarmSave,
+  perimeter,
+  onPerimeterSave,
   lightsOnCount,
   haStatus,
   modelStatus,
@@ -164,6 +171,7 @@ export default function SettingsModal({
   const [haSaveStatus, setHaSaveStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
   const [alarmEntity, setAlarmEntity] = useState(alarm?.entityId ?? '');
   const [alarmStates, setAlarmStates] = useState((alarm?.activeStates ?? []).join(', '));
+  const [perimeterArmedBy, setPerimeterArmedBy] = useState((perimeter?.armedBy ?? []).join(', '));
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -247,6 +255,17 @@ export default function SettingsModal({
     setAlarmEntity(alarm?.entityId ?? '');
     setAlarmStates((alarm?.activeStates ?? []).join(', '));
   }, [alarm?.entityId, alarm?.activeStates]);
+
+  useEffect(() => {
+    setPerimeterArmedBy((perimeter?.armedBy ?? []).join(', '));
+  }, [perimeter?.armedBy]);
+
+  const handlePerimeterSave = useCallback(() => {
+    // Only well-formed entity ids are kept; the field is re-synced to show what was saved
+    const armedBy = parseEntityList(perimeterArmedBy);
+    setPerimeterArmedBy(armedBy.join(', '));
+    onPerimeterSave(armedBy.length ? { armedBy } : undefined);
+  }, [perimeterArmedBy, onPerimeterSave]);
 
   const handleAlarmSave = useCallback(() => {
     const entityId = alarmEntity.trim();
@@ -517,6 +536,23 @@ export default function SettingsModal({
                       />
                     </div>
                     <button className="settings-action-btn" onClick={handleAlarmSave}>Save</button>
+                  </div>
+                </div>
+
+                <div className="settings-section">
+                  <div className="settings-section-label">Perimeter</div>
+                  <div className="settings-ha-fields">
+                    <div className="settings-ha-field">
+                      <label className="settings-ha-label">Zones armed by (comma-separated)</label>
+                      <input
+                        className="settings-ha-input"
+                        type="text"
+                        placeholder="input_boolean.perimeter_alarm, alarm_control_panel.home"
+                        value={perimeterArmedBy}
+                        onChange={(e) => setPerimeterArmedBy(e.target.value)}
+                      />
+                    </div>
+                    <button className="settings-action-btn" onClick={handlePerimeterSave}>Save</button>
                   </div>
                 </div>
               </div>

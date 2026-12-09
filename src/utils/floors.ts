@@ -8,6 +8,8 @@ import type {
   CameraConfig,
   ClimateConfig,
   RoomSensorConfig,
+  PerimeterZoneConfig,
+  GatePathConfig,
 } from '../types';
 
 /**
@@ -33,6 +35,8 @@ export function getFloors(config: AppConfig): FloorConfig[] {
       cameras: [],
       climates: [],
       roomSensors: [],
+      perimeterZones: [],
+      gatePaths: [],
     },
   ];
 }
@@ -124,6 +128,15 @@ export function findRoomSensorConfig(config: AppConfig, id: string): RoomSensorC
   return undefined;
 }
 
+/** Find a perimeter zone config by its config id across all floors. */
+export function findPerimeterZoneConfig(config: AppConfig, id: string): PerimeterZoneConfig | undefined {
+  for (const floor of getFloors(config)) {
+    const hit = floor.perimeterZones?.find((z) => z.id === id);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 export interface CollectedEntities {
   lights: LightConfig[];
   covers: CoverConfig[];
@@ -132,6 +145,8 @@ export interface CollectedEntities {
   cameras: CameraConfig[];
   climates: ClimateConfig[];
   roomSensors: RoomSensorConfig[];
+  perimeterZones: PerimeterZoneConfig[];
+  gatePaths: GatePathConfig[];
 }
 
 /**
@@ -148,6 +163,8 @@ export function collectAllEntityIds(config: AppConfig): CollectedEntities {
   const cameras: CameraConfig[] = [];
   const climates: ClimateConfig[] = [];
   const roomSensors: RoomSensorConfig[] = [];
+  const perimeterZones: PerimeterZoneConfig[] = [];
+  const gatePaths: GatePathConfig[] = [];
   const seenLights = new Set<string>();
   const seenCovers = new Set<string>();
   const seenDisplays = new Set<string>();
@@ -176,7 +193,10 @@ export function collectAllEntityIds(config: AppConfig): CollectedEntities {
     }
     // Keyed by config id: each label has its own sensors, and ids never collide across floors
     roomSensors.push(...(floor.roomSensors ?? []));
+    // Same for the perimeter: the doorbell banner must fire whichever floor is shown
+    perimeterZones.push(...(floor.perimeterZones ?? []));
+    gatePaths.push(...(floor.gatePaths ?? []));
   }
 
-  return { lights, covers, displays, tubes, cameras, climates, roomSensors };
+  return { lights, covers, displays, tubes, cameras, climates, roomSensors, perimeterZones, gatePaths };
 }

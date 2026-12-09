@@ -57,6 +57,25 @@ import {
   type ClimateMeshMap,
 } from '../../babylon/ClimateMeshFactory';
 import RoomSensorList from '../../components/RoomSensorList';
+import PerimeterList from '../../components/PerimeterList';
+import PerimeterZoneForm, { type ZoneShape } from '../../components/PerimeterZoneForm';
+import GatePathForm from '../../components/GatePathForm';
+import {
+  createPerimeterZoneMesh,
+  removePerimeterZoneMesh,
+  rebuildAllPerimeterZoneMeshes,
+  applyPerimeterZoneVisual,
+  type PerimeterZoneMeshMap,
+  type PerimeterZoneMeshEntry,
+} from '../../babylon/PerimeterMeshFactory';
+import { resolveZoneVisual } from '../../utils/perimeter';
+import {
+  createGatePathMesh,
+  removeGatePathMesh,
+  rebuildAllGatePathMeshes,
+  showGatePathPreview,
+  type GatePathMeshMap,
+} from '../../babylon/GatePathMeshFactory';
 import RoomSensorForm from '../../components/RoomSensorForm';
 import {
   createRoomSensorMesh,
@@ -93,7 +112,7 @@ import TubeForm, { type TubePreviewInfo } from '../../components/TubeForm';
 import { createTubeMeshes, removeTubeMeshes, disposeAllTubes, renderMockupLabels, type TubeMap } from '../../babylon/TubeMeshFactory';
 import GuidedTour from '../../components/GuidedTour/GuidedTour';
 import { editorTourSteps } from '../../components/GuidedTour/tourSteps';
-import type { LightConfig, LightGroup, DisplayConfig, ShadowWallConfig, CoverConfig, TubeConfig, StaircaseConfig, CameraConfig, ClimateConfig, RoomSensorConfig, FloorConfig, AppConfig, LightPosition, HAState } from '../../types';
+import type { LightConfig, LightGroup, DisplayConfig, ShadowWallConfig, CoverConfig, TubeConfig, StaircaseConfig, CameraConfig, ClimateConfig, RoomSensorConfig, PerimeterZoneConfig, GatePathConfig, FloorConfig, AppConfig, LightPosition, HAState } from '../../types';
 import './ConfigEditor.css';
 
 /** Editor labels have no live HA data: show a plausible reading so the look can be judged. */
@@ -101,6 +120,26 @@ function applyEditorRoomMock(entry: RoomSensorMeshEntry): void {
   const mockTemp: HAState = { entity_id: '', state: '21.0', attributes: { unit_of_measurement: '°C' } };
   const mockHumidity: HAState = { entity_id: '', state: '50', attributes: {} };
   applyRoomSensorState(entry, mockTemp, entry.config.humidityEntityId ? mockHumidity : undefined);
+}
+
+const DEFAULT_ZONE_SHAPE: ZoneShape = { rotationY: 0, angle: Math.PI / 2, range: 6 };
+
+/** The quiet grey is nearly invisible over a model: the editor shows zones in their armed orange. */
+function showEditorZone(scene: Scene, entry: PerimeterZoneMeshEntry): PerimeterZoneMeshEntry {
+  applyPerimeterZoneVisual(scene, entry, resolveZoneVisual(true, false));
+  return entry;
+}
+
+/** Editor zones are always tap targets (click-to-edit), unlike the dashboard. */
+function rebuildEditorZones(scene: Scene, map: PerimeterZoneMeshMap, list: PerimeterZoneConfig[]): void {
+  rebuildAllPerimeterZoneMeshes(scene, map, list, { pickable: true });
+  for (const entry of Object.values(map)) showEditorZone(scene, entry);
+}
+
+/** Editor paths have no timer: keep them visible with a static label. */
+function rebuildEditorPaths(scene: Scene, map: GatePathMeshMap, list: GatePathConfig[]): void {
+  rebuildAllGatePathMeshes(scene, map, list);
+  for (const entry of Object.values(map)) showGatePathPreview(scene, entry);
 }
 
 function rebuildEditorRooms(scene: Scene, map: RoomSensorMeshMap, list: RoomSensorConfig[]): void {
@@ -148,7 +187,7 @@ export default function ConfigEditor() {
   const [toastVisible, setToastVisible] = useState(false);
 
   // Editor mode: lights, displays, covers, walls, or tubes
-  const [editorMode, setEditorMode] = useState<'lights' | 'displays' | 'covers' | 'walls' | 'tubes' | 'stairs' | 'cameras' | 'climate' | 'rooms'>('lights');
+  const [editorMode, setEditorMode] = useState<'lights' | 'displays' | 'covers' | 'walls' | 'tubes' | 'stairs' | 'cameras' | 'climate' | 'rooms' | 'perimeter'>('lights');
 
   // Full config + multi-floor editing state
   const configRef = useRef<AppConfig | null>(null);
@@ -288,6 +327,34 @@ export default function ConfigEditor() {
   const [roomTintRadius, setRoomTintRadius] = useState(1.5);
   const [roomLabelScale, setRoomLabelScale] = useState(1);
   const roomPreviewIdRef = useRef<string | null>(null);
+
+  // Perimeter: detection zones + gate paths, edited from one tab
+  const zoneMeshMapRef = useRef<PerimeterZoneMeshMap>({});
+  const [zones, setZones] = useState<PerimeterZoneConfig[]>([]);
+  const [zoneEditIdx, setZoneEditIdx] = useState<number | null>(null);
+  const [zonePanelOpen, setZonePanelOpen] = useState(false);
+  const zonePanelOpenRef = useRef(zonePanelOpen);
+  zonePanelOpenRef.current = zonePanelOpen;
+  const zonesRef = useRef(zones);
+  zonesRef.current = zones;
+  const [zoneShape, setZoneShape] = useState<ZoneShape>(DEFAULT_ZONE_SHAPE);
+  const zonePreviewIdRef = useRef<string | null>(null);
+
+  const pathMeshMapRef = useRef<GatePathMeshMap>({});
+  const [paths, setPaths] = useState<GatePathConfig[]>([]);
+  const [pathEditIdx, setPathEditIdx] = useState<number | null>(null);
+  const [pathPanelOpen, setPathPanelOpen] = useState(false);
+  const pathPanelOpenRef = useRef(pathPanelOpen);
+  pathPanelOpenRef.current = pathPanelOpen;
+  const pathsRef = useRef(paths);
+  pathsRef.current = paths;
+  /** Points of the path being edited; each click while tracing appends one. */
+  const [pathPoints, setPathPoints] = useState<LightPosition[]>([]);
+  const pathPointsRef = useRef(pathPoints);
+  pathPointsRef.current = pathPoints;
+  const pathPreviewIdRef = useRef<string | null>(null);
+  /** Dots on each clicked point, so a one-point path is already visible. */
+  const pathMarkersRef = useRef<Mesh[]>([]);
 
   // Current preview shape/size from LightForm
   const previewInfoRef = useRef<PreviewInfo>({ shape: 'sphere', size: { diameter: 0.25 } });
@@ -630,6 +697,8 @@ export default function ConfigEditor() {
     Object.keys(cameraMeshMapRef.current).forEach((id) => removeCameraMesh(ctx.scene, cameraMeshMapRef.current, id));
     Object.keys(climateMeshMapRef.current).forEach((id) => removeClimateMesh(ctx.scene, climateMeshMapRef.current, id));
     Object.keys(roomMeshMapRef.current).forEach((id) => removeRoomSensorMesh(roomMeshMapRef.current, id));
+    Object.keys(zoneMeshMapRef.current).forEach((id) => removePerimeterZoneMesh(zoneMeshMapRef.current, id));
+    Object.keys(pathMeshMapRef.current).forEach((id) => removeGatePathMesh(pathMeshMapRef.current, id));
     for (const m of editorModelMeshesRef.current) m.dispose();
     editorModelMeshesRef.current = [];
     editorEdgeRef.current?.dispose();
@@ -646,6 +715,8 @@ export default function ConfigEditor() {
     setCameras(floorCfg.cameras || []); camerasRef.current = floorCfg.cameras || [];
     setClimates(floorCfg.climates || []); climatesRef.current = floorCfg.climates || [];
     setRooms(floorCfg.roomSensors || []); roomsRef.current = floorCfg.roomSensors || [];
+    setZones(floorCfg.perimeterZones || []); zonesRef.current = floorCfg.perimeterZones || [];
+    setPaths(floorCfg.gatePaths || []); pathsRef.current = floorCfg.gatePaths || [];
 
     // Load the floor's model
     const modelBlob = await getModelBlob(floorCfg.modelId);
@@ -686,6 +757,8 @@ export default function ConfigEditor() {
     rebuildAllCameraMeshes(ctx.scene, cameraMeshMapRef.current, floorCfg.cameras || []);
     rebuildAllClimateMeshes(ctx.scene, climateMeshMapRef.current, floorCfg.climates || []);
     rebuildEditorRooms(ctx.scene, roomMeshMapRef.current, floorCfg.roomSensors || []);
+    rebuildEditorZones(ctx.scene, zoneMeshMapRef.current, floorCfg.perimeterZones || []);
+    rebuildEditorPaths(ctx.scene, pathMeshMapRef.current, floorCfg.gatePaths || []);
   }, [computeIdealRadius, showToast]);
 
   /** Switch which floor is being edited (persists nothing — edits auto-save). */
@@ -701,6 +774,8 @@ export default function ConfigEditor() {
     setWallPanelOpen(false); setTubePanelOpen(false); setStaircasePanelOpen(false); setCameraPanelOpen(false);
     setClimatePanelOpen(false); setClimateEditIdx(null);
     setRoomPanelOpen(false); setRoomEditIdx(null);
+    setZonePanelOpen(false); setZoneEditIdx(null);
+    setPathPanelOpen(false); setPathEditIdx(null);
     setEditIdx(null); setDisplayEditIdx(null); setCoverEditIdx(null);
     setWallEditIdx(null); setTubeEditIdx(null); setStaircaseEditIdx(null); setCameraEditIdx(null);
     setEditFloorId(floorId);
@@ -763,14 +838,28 @@ export default function ConfigEditor() {
 
       if (placingModeRef.current) {
         // Re-pick excluding preview meshes (and cover hitboxes, which float off the wall)
+        // Zones lie flat on the ground: skip them so a click lands on the terrain underneath
         const placePick = ctx.scene.pick(
           evt.offsetX,
           evt.offsetY,
-          (m) => !m.metadata?.previewTarget && !m.name.startsWith('cover_hitbox_'),
+          (m) => !m.metadata?.previewTarget && !m.metadata?.perimeterZoneId && !m.name.startsWith('cover_hitbox_'),
         );
         if (!placePick.hit || !placePick.pickedPoint) return;
-        posUndoStackRef.current.push({ ...positionRef.current });
         const p = placePick.pickedPoint;
+
+        // Gate path tracing: every click adds a point and tracing stays on until "Done"
+        if (pathPanelOpenRef.current) {
+          const next = [...pathPointsRef.current, {
+            x: parseFloat(p.x.toFixed(3)),
+            y: parseFloat(p.y.toFixed(3)),
+            z: parseFloat(p.z.toFixed(3)),
+          }];
+          pathPointsRef.current = next;
+          setPathPoints(next);
+          return;
+        }
+
+        posUndoStackRef.current.push({ ...positionRef.current });
 
         // Display placing mode: capture normal
         if (displayPanelOpenRef.current) {
@@ -846,8 +935,8 @@ export default function ConfigEditor() {
           };
           setPosition(newPos);
           positionRef.current = newPos;
-        } else if (wallPanelOpenRef.current || staircasePanelOpenRef.current || roomPanelOpenRef.current) {
-          // Wall / staircase / room placing mode: exact position, no offset
+        } else if (wallPanelOpenRef.current || staircasePanelOpenRef.current || roomPanelOpenRef.current || zonePanelOpenRef.current) {
+          // Wall / staircase / room / zone placing mode: exact position, no offset
           const newPos: LightPosition = {
             x: parseFloat(p.x.toFixed(3)),
             y: parseFloat(p.y.toFixed(3)),
@@ -915,7 +1004,7 @@ export default function ConfigEditor() {
         return;
       }
       // Skip click-to-edit when already editing another entity
-      if (displayPanelOpenRef.current || coverPanelOpenRef.current || wallPanelOpenRef.current || tubePanelOpenRef.current || staircasePanelOpenRef.current || cameraPanelOpenRef.current || climatePanelOpenRef.current || roomPanelOpenRef.current) return;
+      if (displayPanelOpenRef.current || coverPanelOpenRef.current || wallPanelOpenRef.current || tubePanelOpenRef.current || staircasePanelOpenRef.current || cameraPanelOpenRef.current || climatePanelOpenRef.current || roomPanelOpenRef.current || zonePanelOpenRef.current || pathPanelOpenRef.current) return;
 
       // Pick under pointer
       const pick = ctx.scene.pick(evt.offsetX, evt.offsetY);
@@ -980,6 +1069,15 @@ export default function ConfigEditor() {
         }
       }
 
+      // Click on a perimeter zone to edit it
+      if (pick.pickedMesh?.metadata?.perimeterZoneId) {
+        const clickedId = pick.pickedMesh.metadata.perimeterZoneId;
+        const idx = zonesRef.current.findIndex((z) => z.id === clickedId);
+        if (idx !== -1) {
+          handleEditZoneRef.current(idx);
+        }
+      }
+
       // Click on a climate unit to edit it
       if (pick.pickedMesh?.metadata?.climateId) {
         const clickedId = pick.pickedMesh.metadata.climateId;
@@ -1016,6 +1114,14 @@ export default function ConfigEditor() {
       Object.keys(roomMeshMapRef.current).forEach((id) =>
         removeRoomSensorMesh(roomMeshMapRef.current, id),
       );
+      Object.keys(zoneMeshMapRef.current).forEach((id) =>
+        removePerimeterZoneMesh(zoneMeshMapRef.current, id),
+      );
+      Object.keys(pathMeshMapRef.current).forEach((id) =>
+        removeGatePathMesh(pathMeshMapRef.current, id),
+      );
+      for (const m of pathMarkersRef.current) { m.material?.dispose(); m.dispose(); }
+      pathMarkersRef.current = [];
       clearPreview();
       for (const m of wallEditorMeshesRef.current) m.dispose();
       wallEditorMeshesRef.current = [];
@@ -1086,7 +1192,16 @@ export default function ConfigEditor() {
 
       // Ctrl+Z undo (must check before the modifier guard)
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        if (!panelOpenRef.current && !displayPanelOpenRef.current && !coverPanelOpenRef.current && !wallPanelOpenRef.current && !tubePanelOpenRef.current && !staircasePanelOpenRef.current && !cameraPanelOpenRef.current && !climatePanelOpenRef.current && !roomPanelOpenRef.current) return;
+        // Gate path: undo removes the last traced point
+        if (pathPanelOpenRef.current) {
+          if (pathPointsRef.current.length === 0) return;
+          e.preventDefault();
+          const next = pathPointsRef.current.slice(0, -1);
+          pathPointsRef.current = next;
+          setPathPoints(next);
+          return;
+        }
+        if (!panelOpenRef.current && !displayPanelOpenRef.current && !coverPanelOpenRef.current && !wallPanelOpenRef.current && !tubePanelOpenRef.current && !staircasePanelOpenRef.current && !cameraPanelOpenRef.current && !climatePanelOpenRef.current && !roomPanelOpenRef.current && !zonePanelOpenRef.current) return;
         const stack = posUndoStackRef.current;
         if (stack.length === 0) return;
         e.preventDefault();
@@ -1203,6 +1318,18 @@ export default function ConfigEditor() {
         if (roomPanelOpenRef.current) {
           e.preventDefault();
           handleCloseRoomPanelRef.current();
+          return;
+        }
+        if (zonePanelOpenRef.current) {
+          e.preventDefault();
+          handleCloseZonePanelRef.current();
+          return;
+        }
+        if (pathPanelOpenRef.current) {
+          e.preventDefault();
+          // First Escape ends tracing, the next one closes the panel
+          if (placingModeRef.current) exitPlacingMode();
+          else handleClosePathPanelRef.current();
           return;
         }
       }
@@ -2669,6 +2796,313 @@ export default function ConfigEditor() {
     rebuildRoomPreview();
   }, [position, roomPanelOpen, rebuildRoomPreview]);
 
+  // --- Perimeter zone handlers ---
+
+  const handleAddZone = useCallback(() => {
+    setZoneEditIdx(null);
+    setPosition({ x: 0, y: 0, z: 0 });
+    setZoneShape(DEFAULT_ZONE_SHAPE);
+    posUndoStackRef.current = [];
+    setZonePanelOpen(true);
+  }, []);
+
+  const handleEditZone = useCallback(
+    (idx: number) => {
+      const cfg = zones[idx];
+      setZoneEditIdx(idx);
+      setPosition(cfg.position);
+      setZoneShape({ rotationY: cfg.rotationY, angle: cfg.angle, range: cfg.range });
+      posUndoStackRef.current = [];
+      setZonePanelOpen(true);
+    },
+    [zones],
+  );
+  const handleEditZoneRef = useRef(handleEditZone);
+  handleEditZoneRef.current = handleEditZone;
+
+  const handleDeleteZone = useCallback(
+    (idx: number) => {
+      removePerimeterZoneMesh(zoneMeshMapRef.current, zones[idx].id);
+      const updated = zones.filter((_, i) => i !== idx);
+      setZones(updated);
+      zonesRef.current = updated;
+      persistActiveFloor({ perimeterZones: updated });
+      showToast('Zone deleted');
+    },
+    [zones, persistActiveFloor, showToast],
+  );
+
+  const handleDuplicateZone = useCallback(
+    (idx: number) => {
+      const scene = sceneCtxRef.current?.scene;
+      if (!scene) return;
+      const src = zones[idx];
+      const copy: PerimeterZoneConfig = {
+        ...src,
+        id: generateUUID(),
+        label: src.label + ' (copy)',
+        position: { ...src.position, x: parseFloat((src.position.x + 1).toFixed(3)) },
+      };
+      const updated = [...zones, copy];
+      setZones(updated);
+      zonesRef.current = updated;
+      rebuildEditorZones(scene, zoneMeshMapRef.current, updated);
+      persistActiveFloor({ perimeterZones: updated });
+      showToast('Zone duplicated');
+    },
+    [zones, persistActiveFloor, showToast],
+  );
+
+  const handleCloseZonePanel = useCallback(() => {
+    const scene = sceneCtxRef.current?.scene;
+    if (zonePreviewIdRef.current) {
+      removePerimeterZoneMesh(zoneMeshMapRef.current, zonePreviewIdRef.current);
+      zonePreviewIdRef.current = null;
+    }
+    if (scene && zoneEditIdx !== null) {
+      const cfg = zonesRef.current[zoneEditIdx];
+      if (cfg) zoneMeshMapRef.current[cfg.id] = showEditorZone(scene, createPerimeterZoneMesh(scene, cfg, { pickable: true }));
+    }
+    setZonePanelOpen(false);
+    clearPreview();
+    exitPlacingMode();
+    setZoneEditIdx(null);
+  }, [clearPreview, exitPlacingMode, zoneEditIdx]);
+  const handleCloseZonePanelRef = useRef(handleCloseZonePanel);
+  handleCloseZonePanelRef.current = handleCloseZonePanel;
+
+  // Live preview sector + move gizmo on its root node
+  const rebuildZonePreview = useCallback(() => {
+    const scene = sceneCtxRef.current?.scene;
+    if (!scene) return;
+
+    const editingCfg = zonesRef.current[zoneEditIdx ?? -1];
+    const previewId = editingCfg?.id || '__zone_preview__';
+    const oldPreviewId = zonePreviewIdRef.current;
+    if (oldPreviewId) {
+      removePerimeterZoneMesh(zoneMeshMapRef.current, oldPreviewId);
+    } else if (previewId !== '__zone_preview__') {
+      removePerimeterZoneMesh(zoneMeshMapRef.current, previewId);
+    }
+    zonePreviewIdRef.current = previewId;
+
+    const tempCfg: PerimeterZoneConfig = {
+      id: previewId,
+      label: editingCfg?.label || 'Zone',
+      entityId: editingCfg?.entityId || '',
+      position: positionRef.current,
+      ...zoneShape,
+    };
+    // Not pickable: placement clicks must reach the ground under the preview
+    const entry = showEditorZone(scene, createPerimeterZoneMesh(scene, tempCfg, { pickable: false }));
+    entry.fill.metadata = { previewTarget: 'zone' };
+    zoneMeshMapRef.current[previewId] = entry;
+
+    if (gizmoRef.current) {
+      gizmoRef.current.dispose();
+      gizmoRef.current = null;
+    }
+    if (!utilLayerRef.current) {
+      utilLayerRef.current = new UtilityLayerRenderer(scene);
+    }
+    const gizmo = new PositionGizmo(utilLayerRef.current);
+    gizmo.scaleRatio = 1.2;
+    gizmo.updateGizmoRotationToMatchAttachedMesh = false;
+    gizmo.attachedNode = entry.root;
+
+    const onDragStart = () => {
+      draggingGizmoRef.current = true;
+      posUndoStackRef.current.push({ ...positionRef.current });
+    };
+    const onDrag = () => {
+      const p = entry.root.position;
+      const newPos: LightPosition = {
+        x: parseFloat(p.x.toFixed(3)),
+        y: parseFloat(p.y.toFixed(3)),
+        z: parseFloat(p.z.toFixed(3)),
+      };
+      positionRef.current = newPos;
+      setPosition(newPos);
+    };
+    const onDragEnd = () => {
+      draggingGizmoRef.current = false;
+      setPosition({ ...positionRef.current });
+    };
+    for (const ax of [gizmo.xGizmo, gizmo.yGizmo, gizmo.zGizmo]) {
+      ax.dragBehavior.onDragStartObservable.add(onDragStart);
+      ax.dragBehavior.onDragObservable.add(onDrag);
+      ax.dragBehavior.onDragEndObservable.add(onDragEnd);
+    }
+    for (const m of utilLayerRef.current.utilityLayerScene.meshes) {
+      if (m.material) {
+        (m.material as StandardMaterial).alpha = 0.5;
+      }
+    }
+    gizmoRef.current = gizmo;
+  }, [zoneEditIdx, zoneShape]);
+
+  const handleSaveZone = useCallback(
+    (cfg: PerimeterZoneConfig) => {
+      const scene = sceneCtxRef.current?.scene;
+      if (!scene) return;
+      if (zonePreviewIdRef.current) {
+        removePerimeterZoneMesh(zoneMeshMapRef.current, zonePreviewIdRef.current);
+        zonePreviewIdRef.current = null;
+      }
+      const updated = zoneEditIdx !== null
+        ? zones.map((z, i) => (i === zoneEditIdx ? cfg : z))
+        : [...zones, cfg];
+      setZones(updated);
+      zonesRef.current = updated;
+      clearPreview();
+      rebuildEditorZones(scene, zoneMeshMapRef.current, updated);
+      setZonePanelOpen(false);
+      exitPlacingMode();
+      setZoneEditIdx(null);
+      persistActiveFloor({ perimeterZones: updated });
+      showToast('Zone saved');
+    },
+    [zones, zoneEditIdx, clearPreview, exitPlacingMode, persistActiveFloor, showToast],
+  );
+
+  // Rebuild the zone preview when position or shape changes (skip during gizmo drag)
+  useEffect(() => {
+    if (!zonePanelOpen) return;
+    if (draggingGizmoRef.current) return;
+    rebuildZonePreview();
+  }, [position, zonePanelOpen, rebuildZonePreview]);
+
+  // --- Gate path handlers ---
+
+  const disposePathMarkers = useCallback(() => {
+    for (const m of pathMarkersRef.current) {
+      m.material?.dispose();
+      m.dispose();
+    }
+    pathMarkersRef.current = [];
+  }, []);
+
+  const handleAddPath = useCallback(() => {
+    setPathEditIdx(null);
+    setPathPoints([]);
+    pathPointsRef.current = [];
+    setPathPanelOpen(true);
+  }, []);
+
+  const handleEditPath = useCallback(
+    (idx: number) => {
+      setPathEditIdx(idx);
+      setPathPoints(paths[idx].points);
+      pathPointsRef.current = paths[idx].points;
+      setPathPanelOpen(true);
+    },
+    [paths],
+  );
+
+  const handleDeletePath = useCallback(
+    (idx: number) => {
+      removeGatePathMesh(pathMeshMapRef.current, paths[idx].id);
+      const updated = paths.filter((_, i) => i !== idx);
+      setPaths(updated);
+      pathsRef.current = updated;
+      persistActiveFloor({ gatePaths: updated });
+      showToast('Gate path deleted');
+    },
+    [paths, persistActiveFloor, showToast],
+  );
+
+  const handleClosePathPanel = useCallback(() => {
+    const scene = sceneCtxRef.current?.scene;
+    if (pathPreviewIdRef.current) {
+      removeGatePathMesh(pathMeshMapRef.current, pathPreviewIdRef.current);
+      pathPreviewIdRef.current = null;
+    }
+    disposePathMarkers();
+    if (scene && pathEditIdx !== null) {
+      const cfg = pathsRef.current[pathEditIdx];
+      const entry = cfg ? createGatePathMesh(scene, cfg) : null;
+      if (cfg && entry) {
+        showGatePathPreview(scene, entry);
+        pathMeshMapRef.current[cfg.id] = entry;
+      }
+    }
+    setPathPanelOpen(false);
+    exitPlacingMode();
+    setPathEditIdx(null);
+  }, [disposePathMarkers, exitPlacingMode, pathEditIdx]);
+  const handleClosePathPanelRef = useRef(handleClosePathPanel);
+  handleClosePathPanelRef.current = handleClosePathPanel;
+
+  /** Redraw the traced path and its point dots from the current points. */
+  const rebuildPathPreview = useCallback(() => {
+    const scene = sceneCtxRef.current?.scene;
+    if (!scene) return;
+    const editingCfg = pathsRef.current[pathEditIdx ?? -1];
+    const previewId = editingCfg?.id || '__path_preview__';
+    if (pathPreviewIdRef.current) removeGatePathMesh(pathMeshMapRef.current, pathPreviewIdRef.current);
+    else if (previewId !== '__path_preview__') removeGatePathMesh(pathMeshMapRef.current, previewId);
+    pathPreviewIdRef.current = previewId;
+
+    const points = pathPointsRef.current;
+    const entry = createGatePathMesh(scene, {
+      id: previewId,
+      label: editingCfg?.label || 'Gate pass',
+      timerEntityId: editingCfg?.timerEntityId || '',
+      points,
+    });
+    if (entry) {
+      showGatePathPreview(scene, entry);
+      pathMeshMapRef.current[previewId] = entry;
+    }
+
+    disposePathMarkers();
+    points.forEach((p, i) => {
+      const dot = MeshBuilder.CreateSphere(`path_marker_${i}`, { diameter: i === 0 ? 0.35 : 0.25, segments: 12 }, scene);
+      dot.position = new Vector3(p.x, p.y + 0.15, p.z);
+      const mat = new StandardMaterial(`path_marker_mat_${i}`, scene);
+      mat.disableLighting = true;
+      // The gate (first point) in green, the rest white
+      mat.emissiveColor = i === 0 ? Color3.FromHexString('#30d158') : Color3.White();
+      dot.material = mat;
+      dot.isPickable = false;
+      pathMarkersRef.current.push(dot);
+    });
+  }, [pathEditIdx, disposePathMarkers]);
+
+  const handleSavePath = useCallback(
+    (cfg: GatePathConfig) => {
+      const scene = sceneCtxRef.current?.scene;
+      if (!scene) return;
+      if (pathPreviewIdRef.current) {
+        removeGatePathMesh(pathMeshMapRef.current, pathPreviewIdRef.current);
+        pathPreviewIdRef.current = null;
+      }
+      disposePathMarkers();
+      const updated = pathEditIdx !== null
+        ? paths.map((p, i) => (i === pathEditIdx ? cfg : p))
+        : [...paths, cfg];
+      setPaths(updated);
+      pathsRef.current = updated;
+      rebuildEditorPaths(scene, pathMeshMapRef.current, updated);
+      setPathPanelOpen(false);
+      exitPlacingMode();
+      setPathEditIdx(null);
+      persistActiveFloor({ gatePaths: updated });
+      showToast('Gate path saved');
+    },
+    [paths, pathEditIdx, disposePathMarkers, exitPlacingMode, persistActiveFloor, showToast],
+  );
+
+  const handlePathPointsChange = useCallback((points: LightPosition[]) => {
+    pathPointsRef.current = points;
+    setPathPoints(points);
+  }, []);
+
+  useEffect(() => {
+    if (!pathPanelOpen) return;
+    rebuildPathPreview();
+  }, [pathPoints, pathPanelOpen, rebuildPathPreview]);
+
   // --- Floor management handlers ---
 
   const handleAddFloor = useCallback((kind: 'floor' | 'overview' = 'floor') => {
@@ -3144,12 +3578,12 @@ export default function ConfigEditor() {
   const handleSaveConfig = useCallback(async () => {
     try {
       // The current editor arrays belong to the active floor.
-      persistActiveFloor({ lights, lightGroups, displays, covers, shadowWalls, tubes, staircases, cameras, climates, roomSensors: rooms });
+      persistActiveFloor({ lights, lightGroups, displays, covers, shadowWalls, tubes, staircases, cameras, climates, roomSensors: rooms, perimeterZones: zones, gatePaths: paths });
       showToast(`Saved floor "${floors.find((f) => f.id === editFloorId)?.name ?? ''}" (${lights.length} lights, ${covers.length} covers, ${cameras.length} cams)`);
     } catch (e) {
       alert('Failed to save config: ' + (e instanceof Error ? e.message : e));
     }
-  }, [lights, lightGroups, displays, covers, shadowWalls, tubes, staircases, cameras, climates, rooms, floors, editFloorId, persistActiveFloor, showToast]);
+  }, [lights, lightGroups, displays, covers, shadowWalls, tubes, staircases, cameras, climates, rooms, zones, paths, floors, editFloorId, persistActiveFloor, showToast]);
 
   // Reload config from storage and rebuild the current floor
   const handleLoadConfig = useCallback(async () => {
@@ -3284,6 +3718,13 @@ export default function ConfigEditor() {
           >
             Rooms ({rooms.length})
           </button>
+          <button
+            className={`editor-tab${editorMode === 'perimeter' ? ' active' : ''}`}
+            data-tab="perimeter"
+            onClick={() => setEditorMode('perimeter')}
+          >
+            Perimeter ({zones.length + paths.length})
+          </button>
         </div>
 
         <div className="light-list">
@@ -3358,6 +3799,18 @@ export default function ConfigEditor() {
               onDelete={handleDeleteClimate}
               onDuplicate={handleDuplicateClimate}
             />
+          ) : editorMode === 'perimeter' ? (
+            <PerimeterList
+              zones={zones}
+              paths={paths}
+              selectedZoneIdx={zoneEditIdx}
+              selectedPathIdx={pathEditIdx}
+              onSelectZone={handleEditZone}
+              onDeleteZone={handleDeleteZone}
+              onDuplicateZone={handleDuplicateZone}
+              onSelectPath={handleEditPath}
+              onDeletePath={handleDeletePath}
+            />
           ) : (
             <RoomSensorList
               rooms={rooms}
@@ -3407,6 +3860,15 @@ export default function ConfigEditor() {
             <button className="btn btn-primary editor-add-btn" onClick={handleAddClimate}>
               + Add Climate
             </button>
+          ) : editorMode === 'perimeter' ? (
+            <>
+              <button className="btn btn-primary editor-add-btn" onClick={handleAddZone}>
+                + Add Zone
+              </button>
+              <button className="btn btn-primary editor-add-btn" onClick={handleAddPath}>
+                + Add Path
+              </button>
+            </>
           ) : (
             <button className="btn btn-primary editor-add-btn" onClick={handleAddRoom}>
               + Add Room
@@ -3425,7 +3887,7 @@ export default function ConfigEditor() {
       <div className="canvas-area editor-canvas">
         <canvas ref={canvasRef} />
         <div className={`mode-banner${placingMode ? ' visible' : ''}`}>
-          {displayPanelOpen ? 'Click on a wall surface to place display' : coverPanelOpen ? 'Click the center of a window to place the shutter' : wallPanelOpen ? 'Click on the model to place wall' : staircasePanelOpen ? 'Click an open spot on the floor to place the staircase' : cameraPanelOpen ? 'Click a ceiling spot to mount the camera' : climatePanelOpen ? 'Click a wall to mount the climate unit' : roomPanelOpen ? 'Click the middle of the room floor' : 'Click on the model to place light'}
+          {displayPanelOpen ? 'Click on a wall surface to place display' : coverPanelOpen ? 'Click the center of a window to place the shutter' : wallPanelOpen ? 'Click on the model to place wall' : staircasePanelOpen ? 'Click an open spot on the floor to place the staircase' : cameraPanelOpen ? 'Click a ceiling spot to mount the camera' : climatePanelOpen ? 'Click a wall to mount the climate unit' : roomPanelOpen ? 'Click the middle of the room floor' : zonePanelOpen ? 'Click the ground where the detector stands' : pathPanelOpen ? 'Click the ground from the gate to the door, then Done' : 'Click on the model to place light'}
         </div>
         <div className="coord-readout">{coordText}</div>
         <div className={`toast${toastVisible ? ' show' : ''}`}>{toastMsg}</div>
@@ -3559,6 +4021,34 @@ export default function ConfigEditor() {
           onEnterPlacingMode={enterPlacingMode}
           onExitPlacingMode={exitPlacingMode}
           placingMode={placingMode}
+          haEntities={haEntities}
+        />
+
+        <PerimeterZoneForm
+          open={zonePanelOpen}
+          editZone={zoneEditIdx !== null ? zones[zoneEditIdx] : null}
+          position={position}
+          shape={zoneShape}
+          onShapeChange={setZoneShape}
+          onPositionChange={handlePositionChange}
+          onSave={handleSaveZone}
+          onClose={handleCloseZonePanel}
+          onEnterPlacingMode={enterPlacingMode}
+          onExitPlacingMode={exitPlacingMode}
+          placingMode={placingMode}
+          haEntities={haEntities}
+        />
+
+        <GatePathForm
+          open={pathPanelOpen}
+          editPath={pathEditIdx !== null ? paths[pathEditIdx] : null}
+          points={pathPoints}
+          onPointsChange={handlePathPointsChange}
+          tracing={placingMode && pathPanelOpen}
+          onStartTracing={enterPlacingMode}
+          onStopTracing={exitPlacingMode}
+          onSave={handleSavePath}
+          onClose={handleClosePathPanel}
           haEntities={haEntities}
         />
       </div>
