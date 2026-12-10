@@ -45,7 +45,7 @@ To drive several lamps from one click, enable **Multi-part** in the light form a
 
 The **Perimeter** tab of the config editor draws what your outdoor detectors watch, usually on the exterior overview:
 
-- **Zones** are sectors on the ground. Click where the detector stands, then set its direction, opening angle (360° for a full circle, like a 360° camera) and range. Bind a `binary_sensor` (motion, person…): the zone pulses while it is on. Pick a camera to open its feed when the zone is tapped.
+- **Zones** are sectors on the ground. Click where the detector stands, then set its direction, opening angle (360° for a full circle, like a 360° camera) and range. Bind a `binary_sensor` (motion, person…): the zone pulses while it is on. Pick a camera to open its feed when the zone is tapped. Like a real detector, a zone stops at the first wall in each direction (house, boundary walls, pillars), cut at about 1 m above its ground, so low hedges and tables don't block it.
 - **Doorbells** are zones bound to an `event` entity (for example a Ring `event.*_ding`). Each new ring makes the zone pulse for 30 s and shows a banner on the dashboard with **View live**, whichever floor is on screen. The banner never covers the alarm keypad and disappears after a minute. Rings older than a minute (replayed after a reconnect) are ignored.
 - **Gate paths** are drawn while a `timer` runs, with its countdown floating above. Press **Click to Add Points**, click the ground from the gate to the door (one click per bend; Ctrl+Z removes the last point), then **Done Tracing**.
 
