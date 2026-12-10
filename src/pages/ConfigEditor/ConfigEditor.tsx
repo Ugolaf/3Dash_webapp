@@ -130,9 +130,14 @@ function showEditorZone(scene: Scene, entry: PerimeterZoneMeshEntry): PerimeterZ
   return entry;
 }
 
-/** Editor zones are always tap targets (click-to-edit), unlike the dashboard. */
-function rebuildEditorZones(scene: Scene, map: PerimeterZoneMeshMap, list: PerimeterZoneConfig[]): void {
-  rebuildAllPerimeterZoneMeshes(scene, map, list, { pickable: true });
+/** Editor zones are always tap targets (click-to-edit), unlike the dashboard; walls cut them. */
+function rebuildEditorZones(
+  scene: Scene,
+  map: PerimeterZoneMeshMap,
+  list: PerimeterZoneConfig[],
+  occluders: readonly AbstractMesh[],
+): void {
+  rebuildAllPerimeterZoneMeshes(scene, map, list, { pickable: true, occluders });
   for (const entry of Object.values(map)) showEditorZone(scene, entry);
 }
 
@@ -757,7 +762,7 @@ export default function ConfigEditor() {
     rebuildAllCameraMeshes(ctx.scene, cameraMeshMapRef.current, floorCfg.cameras || []);
     rebuildAllClimateMeshes(ctx.scene, climateMeshMapRef.current, floorCfg.climates || []);
     rebuildEditorRooms(ctx.scene, roomMeshMapRef.current, floorCfg.roomSensors || []);
-    rebuildEditorZones(ctx.scene, zoneMeshMapRef.current, floorCfg.perimeterZones || []);
+    rebuildEditorZones(ctx.scene, zoneMeshMapRef.current, floorCfg.perimeterZones || [], editorModelMeshesRef.current);
     rebuildEditorPaths(ctx.scene, pathMeshMapRef.current, floorCfg.gatePaths || []);
   }, [computeIdealRadius, showToast]);
 
@@ -2846,7 +2851,7 @@ export default function ConfigEditor() {
       const updated = [...zones, copy];
       setZones(updated);
       zonesRef.current = updated;
-      rebuildEditorZones(scene, zoneMeshMapRef.current, updated);
+      rebuildEditorZones(scene, zoneMeshMapRef.current, updated, editorModelMeshesRef.current);
       persistActiveFloor({ perimeterZones: updated });
       showToast('Zone duplicated');
     },
@@ -2861,7 +2866,10 @@ export default function ConfigEditor() {
     }
     if (scene && zoneEditIdx !== null) {
       const cfg = zonesRef.current[zoneEditIdx];
-      if (cfg) zoneMeshMapRef.current[cfg.id] = showEditorZone(scene, createPerimeterZoneMesh(scene, cfg, { pickable: true }));
+      if (cfg) {
+        const entry = createPerimeterZoneMesh(scene, cfg, { pickable: true, occluders: editorModelMeshesRef.current });
+        zoneMeshMapRef.current[cfg.id] = showEditorZone(scene, entry);
+      }
     }
     setZonePanelOpen(false);
     clearPreview();
@@ -2894,7 +2902,7 @@ export default function ConfigEditor() {
       ...zoneShape,
     };
     // Not pickable: placement clicks must reach the ground under the preview
-    const entry = showEditorZone(scene, createPerimeterZoneMesh(scene, tempCfg, { pickable: false }));
+    const entry = showEditorZone(scene, createPerimeterZoneMesh(scene, tempCfg, { pickable: false, occluders: editorModelMeshesRef.current }));
     entry.fill.metadata = { previewTarget: 'zone' };
     zoneMeshMapRef.current[previewId] = entry;
 
@@ -2955,7 +2963,7 @@ export default function ConfigEditor() {
       setZones(updated);
       zonesRef.current = updated;
       clearPreview();
-      rebuildEditorZones(scene, zoneMeshMapRef.current, updated);
+      rebuildEditorZones(scene, zoneMeshMapRef.current, updated, editorModelMeshesRef.current);
       setZonePanelOpen(false);
       exitPlacingMode();
       setZoneEditIdx(null);

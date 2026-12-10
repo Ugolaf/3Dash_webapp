@@ -8,16 +8,31 @@ import {
   VertexData,
   TransformNode,
   DynamicTexture,
+  VertexBuffer,
+  type AbstractMesh,
   type LinesMesh,
   type Observer,
 } from '@babylonjs/core';
 import type { PerimeterZoneConfig } from '../types';
-import { MAX_ZONE_ANGLE, resolveZoneVisual, sectorArc, type ZoneVisual } from '../utils/perimeter';
+import {
+  MAX_ZONE_ANGLE,
+  MIN_ZONE_RANGE,
+  occludedSectorArc,
+  raySegmentDistance2D,
+  resolveZoneVisual,
+  sectorArc,
+  sliceTriangleAtHeight,
+  type ZoneVisual,
+} from '../utils/perimeter';
 
 /** Lift above the ground so the fan never z-fights with the terrain or a slab. */
 const FILL_LIFT = 0.03;
 /** Faintest the sweeping arc gets before it restarts at the apex. */
 const RIPPLE_MIN_ALPHA = 0.05;
+/** Walls are cut this high above the zone's ground: a person's height, above lawns and tables. */
+const OCCLUSION_HEIGHT = 1.0;
+/** Detectors sit on (or just inside) their own wall: walls closer than this don't block. */
+const OCCLUSION_NEAR_SKIP = 0.35;
 
 export interface PerimeterZoneMeshEntry {
   root: TransformNode;
@@ -39,6 +54,67 @@ export type PerimeterZoneMeshMap = Record<string, PerimeterZoneMeshEntry>;
 export interface PerimeterZoneMeshOptions {
   /** Make the fan a tap target. The dashboard only does it when there is a camera to open. */
   pickable?: boolean;
+  /** Model meshes the fan must not pass through (house and boundary walls). */
+  occluders?: readonly AbstractMesh[];
+}
+
+/**
+ * 2D wall segments (flat [x1, z1, x2, z2, …], world XZ) where the occluders cross the
+ * plane y = height, limited to meshes near the zone. Slicing once and casting 2D rays
+ * against the result costs milliseconds, where 3D picks against every triangle of the
+ * model would take seconds on the wall tablet.
+ */
+export function collectWallSegments(
+  meshes: readonly AbstractMesh[],
+  height: number,
+  cx: number,
+  cz: number,
+  radius: number,
+): number[] {
+  const out: number[] = [];
+  const v = Vector3.Zero();
+  for (const mesh of meshes) {
+    if (!mesh.isEnabled() || mesh.getTotalVertices() === 0) continue;
+    mesh.computeWorldMatrix(true);
+    const bb = mesh.getBoundingInfo().boundingBox;
+    if (bb.minimumWorld.y > height || bb.maximumWorld.y < height) continue;
+    if (bb.minimumWorld.x > cx + radius || bb.maximumWorld.x < cx - radius) continue;
+    if (bb.minimumWorld.z > cz + radius || bb.maximumWorld.z < cz - radius) continue;
+
+    const local = mesh.getVerticesData(VertexBuffer.PositionKind);
+    if (!local) continue;
+    const wm = mesh.getWorldMatrix();
+    const world = new Float32Array(local.length);
+    for (let i = 0; i < local.length; i += 3) {
+      Vector3.TransformCoordinatesFromFloatsToRef(local[i], local[i + 1], local[i + 2], wm, v);
+      world[i] = v.x;
+      world[i + 1] = v.y;
+      world[i + 2] = v.z;
+    }
+    const indices = mesh.getIndices();
+    const triCount = indices ? indices.length / 3 : world.length / 9;
+    for (let t = 0; t < triCount; t++) {
+      const ia = (indices ? indices[t * 3] : t * 3) * 3;
+      const ib = (indices ? indices[t * 3 + 1] : t * 3 + 1) * 3;
+      const ic = (indices ? indices[t * 3 + 2] : t * 3 + 2) * 3;
+      const ya = world[ia + 1];
+      const yb = world[ib + 1];
+      const yc = world[ic + 1];
+      // Cheap reject before the exact cut: the triangle must straddle the plane
+      if ((ya > height && yb > height && yc > height) || (ya < height && yb < height && yc < height)) continue;
+      const seg = sliceTriangleAtHeight(
+        [world[ia], ya, world[ia + 2]],
+        [world[ib], yb, world[ib + 2]],
+        [world[ic], yc, world[ic + 2]],
+        height,
+      );
+      if (!seg) continue;
+      if (Math.max(seg[0], seg[2]) < cx - radius || Math.min(seg[0], seg[2]) > cx + radius) continue;
+      if (Math.max(seg[1], seg[3]) < cz - radius || Math.min(seg[1], seg[3]) > cz + radius) continue;
+      out.push(seg[0], seg[1], seg[2], seg[3]);
+    }
+  }
+  return out;
 }
 
 /** Radial fade: brighter near the apex so overlapping zones stay readable. */
@@ -58,9 +134,29 @@ function createFadeTexture(scene: Scene, id: string): DynamicTexture {
   return tex;
 }
 
-function buildFan(scene: Scene, cfg: PerimeterZoneConfig): { mesh: Mesh; arc: Vector3[]; full: boolean } {
-  const arc2d = sectorArc(cfg.angle, cfg.range);
-  const radius = Math.hypot(arc2d[0].x, arc2d[0].z);
+/** Sector arc in local space, cut by the walls when there are any around. */
+function zoneArc(cfg: PerimeterZoneConfig, walls: number[] | null): Array<{ x: number; z: number }> {
+  if (!walls || walls.length === 0) return sectorArc(cfg.angle, cfg.range);
+  // Local direction → world: the same yaw the root node applies
+  const cos = Math.cos(cfg.rotationY);
+  const sin = Math.sin(cfg.rotationY);
+  return occludedSectorArc(cfg.angle, cfg.range, (dx, dz, max) =>
+    raySegmentDistance2D(
+      cfg.position.x,
+      cfg.position.z,
+      dx * cos + dz * sin,
+      -dx * sin + dz * cos,
+      walls,
+      max,
+      OCCLUSION_NEAR_SKIP,
+    ),
+  );
+}
+
+function buildFan(scene: Scene, cfg: PerimeterZoneConfig, walls: number[] | null): { mesh: Mesh; arc: Vector3[]; full: boolean } {
+  const arc2d = zoneArc(cfg, walls);
+  // UVs follow the configured range, so a fan cut short keeps the same gradient
+  const radius = Number.isFinite(cfg.range) ? Math.max(MIN_ZONE_RANGE, cfg.range) : MIN_ZONE_RANGE;
   const positions: number[] = [0, 0, 0];
   const uvs: number[] = [0.5, 0.5];
   for (const p of arc2d) {
@@ -95,7 +191,10 @@ export function createPerimeterZoneMesh(
   root.position = new Vector3(cfg.position.x, cfg.position.y, cfg.position.z);
   root.rotation.y = cfg.rotationY;
 
-  const { mesh: fill, arc, full } = buildFan(scene, cfg);
+  const walls = options.occluders?.length
+    ? collectWallSegments(options.occluders, cfg.position.y + OCCLUSION_HEIGHT, cfg.position.x, cfg.position.z, cfg.range + 0.5)
+    : null;
+  const { mesh: fill, arc, full } = buildFan(scene, cfg, walls);
   const fillTex = createFadeTexture(scene, cfg.id);
   const fillMat = new StandardMaterial(`perimeter_fill_mat_${cfg.id}`, scene);
   fillMat.disableLighting = true;

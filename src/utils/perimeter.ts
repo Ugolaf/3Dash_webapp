@@ -135,6 +135,97 @@ export function sectorArc(angle: number, range: number, maxSegmentRad: number = 
   return points;
 }
 
+/** Ray spacing when walls cut the fan: 2° keeps wall corners crisp at a few metres. */
+export const OCCLUSION_SEGMENT_RAD = Math.PI / 90;
+
+/**
+ * Sector arc where each direction stops at the first obstacle, the way a detector
+ * cannot see through a wall. `hitDistance` gets a unit direction in local space
+ * (centred on +Z, like sectorArc) and the full radius, and returns the distance to
+ * the first wall or null when the way is clear.
+ */
+export function occludedSectorArc(
+  angle: number,
+  range: number,
+  hitDistance: (dirX: number, dirZ: number, maxDistance: number) => number | null,
+  maxSegmentRad: number = OCCLUSION_SEGMENT_RAD,
+): Array<{ x: number; z: number }> {
+  return sectorArc(angle, range, maxSegmentRad).map((p) => {
+    const r = Math.hypot(p.x, p.z);
+    const dirX = p.x / r;
+    const dirZ = p.z / r;
+    const hit = hitDistance(dirX, dirZ, r);
+    const d = hit === null || !Number.isFinite(hit) ? r : Math.min(r, Math.max(0, hit));
+    return { x: dirX * d, z: dirZ * d };
+  });
+}
+
+type Vec3 = readonly [number, number, number];
+const PLANE_EPS = 1e-9;
+
+/**
+ * Where a triangle crosses the horizontal plane y = h, as a 2D segment [x1, z1, x2, z2]
+ * in the XZ plane, or null when it does not cross it (flat triangles in the plane
+ * included: a floor at exactly that height is not a wall).
+ */
+export function sliceTriangleAtHeight(a: Vec3, b: Vec3, c: Vec3, h: number): [number, number, number, number] | null {
+  const verts = [a, b, c];
+  const d = verts.map((v) => v[1] - h);
+  if (d.every((x) => Math.abs(x) <= PLANE_EPS)) return null;
+
+  const pts: Array<[number, number]> = [];
+  const add = (x: number, z: number) => {
+    if (!pts.some(([px, pz]) => Math.abs(px - x) < 1e-9 && Math.abs(pz - z) < 1e-9)) pts.push([x, z]);
+  };
+  for (let i = 0; i < 3; i++) {
+    const p = verts[i];
+    const q = verts[(i + 1) % 3];
+    const dp = d[i];
+    const dq = d[(i + 1) % 3];
+    if (Math.abs(dp) <= PLANE_EPS) {
+      add(p[0], p[2]);
+    } else if ((dp < 0 && dq > PLANE_EPS) || (dp > 0 && dq < -PLANE_EPS)) {
+      const t = dp / (dp - dq);
+      add(p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t);
+    }
+  }
+  if (pts.length < 2) return null;
+  return [pts[0][0], pts[0][1], pts[1][0], pts[1][1]];
+}
+
+/**
+ * Distance along a 2D ray (origin, unit direction) to the nearest wall segment, or null
+ * when none is hit within maxDistance. Hits closer than minDistance are skipped so a
+ * detector mounted on (or slightly inside) its own wall still sees outward.
+ * `segments` is flat: [x1, z1, x2, z2, x1, z1, …].
+ */
+export function raySegmentDistance2D(
+  ox: number,
+  oz: number,
+  dx: number,
+  dz: number,
+  segments: ArrayLike<number>,
+  maxDistance: number,
+  minDistance = 0,
+): number | null {
+  let best: number | null = null;
+  for (let i = 0; i + 3 < segments.length; i += 4) {
+    const x1 = segments[i];
+    const z1 = segments[i + 1];
+    const ex = segments[i + 2] - x1;
+    const ez = segments[i + 3] - z1;
+    const denom = dx * ez - dz * ex;
+    if (Math.abs(denom) < 1e-12) continue; // parallel: a ray grazing a wall is not blocked
+    const wx = x1 - ox;
+    const wz = z1 - oz;
+    const t = (wx * ez - wz * ex) / denom;
+    const u = (wx * dz - wz * dx) / denom;
+    if (u < 0 || u > 1 || t < minDistance || t > maxDistance) continue;
+    if (best === null || t < best) best = t;
+  }
+  return best;
+}
+
 /** Point at fraction `t` (0–1) of a polyline's length; null for an empty path. */
 export function pointAlongPath(points: readonly LightPosition[], t: number): LightPosition | null {
   if (points.length === 0) return null;

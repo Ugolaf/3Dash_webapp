@@ -1085,7 +1085,11 @@ export default function Dashboard() {
       // Perimeter zones (ground sectors lit by outdoor detectors / doorbell rings).
       // Only zones with a camera take taps, so plain ones never steal a tap meant for the ground.
       for (const z of floorCfg.perimeterZones || []) {
-        perimeterZoneMeshMapRef.current[z.id] = createPerimeterZoneMesh(ctx.scene, z, { pickable: !!z.cameraEntityId });
+        perimeterZoneMeshMapRef.current[z.id] = createPerimeterZoneMesh(ctx.scene, z, {
+          pickable: !!z.cameraEntityId,
+          // Detectors don't see through walls: the model cuts each fan
+          occluders: modelMeshesRef.current,
+        });
       }
 
       // Gate paths (shown while their timer runs)

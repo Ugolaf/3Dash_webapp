@@ -11,6 +11,9 @@ import {
   pointAlongPath,
   resolveZoneVisual,
   sectorArc,
+  occludedSectorArc,
+  raySegmentDistance2D,
+  sliceTriangleAtHeight,
   timerRemainingMs,
   MIN_ZONE_ANGLE,
 } from './perimeter';
@@ -280,5 +283,120 @@ describe('parseEntityList', () => {
 
   it('returns an empty list for blank input', () => {
     expect(parseEntityList('')).toEqual([]);
+  });
+});
+
+describe('occludedSectorArc', () => {
+  const radius = (p: { x: number; z: number }) => Math.hypot(p.x, p.z);
+
+  it('keeps the full range when nothing is hit', () => {
+    const pts = occludedSectorArc(Math.PI / 2, 6, () => null);
+    expect(pts.length).toBeGreaterThan(20);
+    for (const p of pts) expect(radius(p)).toBeCloseTo(6, 6);
+  });
+
+  it('stops each direction at the first wall', () => {
+    const pts = occludedSectorArc(Math.PI / 2, 6, () => 2.5);
+    for (const p of pts) expect(radius(p)).toBeCloseTo(2.5, 6);
+  });
+
+  it('only shortens the directions that hit something', () => {
+    // A wall on the right half (x > 0) only
+    const pts = occludedSectorArc(Math.PI, 8, (dx) => (dx > 0.01 ? 3 : null));
+    for (const p of pts) {
+      if (p.x > 0.05) expect(radius(p)).toBeCloseTo(3, 6);
+      else if (p.x < -0.05) expect(radius(p)).toBeCloseTo(8, 6);
+    }
+  });
+
+  it('ignores hits beyond the range and keeps directions unchanged', () => {
+    const free = sectorArc(Math.PI / 3, 5, Math.PI / 90);
+    const pts = occludedSectorArc(Math.PI / 3, 5, () => 50);
+    expect(pts).toHaveLength(free.length);
+    pts.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(free[i].x, 6);
+      expect(p.z).toBeCloseTo(free[i].z, 6);
+    });
+  });
+
+  it('treats negative or non-finite hits safely', () => {
+    const neg = occludedSectorArc(Math.PI / 2, 6, () => -1);
+    for (const p of neg) expect(radius(p)).toBe(0);
+    const nan = occludedSectorArc(Math.PI / 2, 6, () => Number.NaN);
+    for (const p of nan) expect(radius(p)).toBeCloseTo(6, 6);
+  });
+
+  it('asks for unit directions in local space, centred on +Z', () => {
+    const dirs: Array<[number, number]> = [];
+    occludedSectorArc(Math.PI / 2, 4, (dx, dz) => { dirs.push([dx, dz]); return null; });
+    for (const [dx, dz] of dirs) expect(Math.hypot(dx, dz)).toBeCloseTo(1, 6);
+    // Symmetric around +Z: the x components cancel out, every ray points forward
+    const sumX = dirs.reduce((acc, [dx]) => acc + dx, 0);
+    expect(sumX).toBeCloseTo(0, 6);
+    for (const [, dz] of dirs) expect(dz).toBeGreaterThan(0);
+  });
+});
+
+describe('sliceTriangleAtHeight', () => {
+  it('cuts a vertical wall triangle into a horizontal segment', () => {
+    // Wall triangle in the x/y plane at z = 2, spanning y 0..3
+    const seg = sliceTriangleAtHeight([0, 0, 2], [4, 0, 2], [0, 3, 2], 1.5);
+    expect(seg).not.toBeNull();
+    const [x1, z1, x2, z2] = seg as [number, number, number, number];
+    expect([x1, x2].sort((a, b) => a - b)[0]).toBeCloseTo(0, 6);
+    expect(Math.max(x1, x2)).toBeCloseTo(2, 6);
+    expect(z1).toBeCloseTo(2, 6);
+    expect(z2).toBeCloseTo(2, 6);
+  });
+
+  it('returns null when the triangle is entirely above or below', () => {
+    expect(sliceTriangleAtHeight([0, 2, 0], [1, 3, 0], [0, 4, 1], 1)).toBeNull();
+    expect(sliceTriangleAtHeight([0, -2, 0], [1, -3, 0], [0, -4, 1], 1)).toBeNull();
+  });
+
+  it('ignores flat triangles lying in the cutting plane', () => {
+    expect(sliceTriangleAtHeight([0, 1, 0], [1, 1, 0], [0, 1, 1], 1)).toBeNull();
+  });
+
+  it('handles a vertex exactly on the plane', () => {
+    const seg = sliceTriangleAtHeight([0, 1, 0], [2, 0, 0], [2, 2, 0], 1);
+    expect(seg).not.toBeNull();
+    const [x1, , x2] = seg as [number, number, number, number];
+    expect(Math.min(x1, x2)).toBeCloseTo(0, 6);
+    expect(Math.max(x1, x2)).toBeCloseTo(2, 6);
+  });
+});
+
+describe('raySegmentDistance2D', () => {
+  // One wall from (-5, 3) to (5, 3), i.e. 3 m ahead along +Z
+  const wall = [-5, 3, 5, 3];
+
+  it('finds the distance to a wall straight ahead', () => {
+    expect(raySegmentDistance2D(0, 0, 0, 1, wall, 10)).toBeCloseTo(3, 6);
+  });
+
+  it('accounts for the ray angle', () => {
+    const d = Math.SQRT1_2;
+    expect(raySegmentDistance2D(0, 0, d, d, wall, 10)).toBeCloseTo(3 * Math.SQRT2, 6);
+  });
+
+  it('returns null when the wall is out of reach, behind or missed', () => {
+    expect(raySegmentDistance2D(0, 0, 0, 1, wall, 2)).toBeNull();
+    expect(raySegmentDistance2D(0, 0, 0, -1, wall, 10)).toBeNull();
+    expect(raySegmentDistance2D(0, 0, 1, 0, wall, 10)).toBeNull();
+    expect(raySegmentDistance2D(10, 0, 0, 1, wall, 10)).toBeNull();
+  });
+
+  it('keeps the nearest of several walls', () => {
+    expect(raySegmentDistance2D(0, 0, 0, 1, [...wall, -5, 1.5, 5, 1.5], 10)).toBeCloseTo(1.5, 6);
+  });
+
+  it('skips walls closer than minDistance (a detector mounted on its own wall)', () => {
+    const own = [-5, 0.1, 5, 0.1];
+    expect(raySegmentDistance2D(0, 0, 0, 1, [...own, ...wall], 10, 0.3)).toBeCloseTo(3, 6);
+  });
+
+  it('ignores a ray running along a wall', () => {
+    expect(raySegmentDistance2D(-6, 3, 1, 0, wall, 20)).toBeNull();
   });
 });
