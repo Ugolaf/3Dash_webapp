@@ -72,6 +72,12 @@ Set **On tap** to **Open the alarm keypad** (or start from the *Alarm keypad* pr
 - During the exit or entry delay, a countdown shows the seconds left.
 - While armed, a keypad asks for the code whenever Home Assistant requires one, then **Disarm**. Home Assistant checks the code; 3Dash never stores it. A wrong code shakes the keypad.
 
+## Weather and camera
+
+With weather enabled (Settings), the scene shows the current Open-Meteo conditions at your location: rain streaks with ripples on the ground, snow, lightning flashes during thunderstorms, and rain or snow tilted by the real wind (its direction follows the house north offset). On floor plans, which have no roof, it only rains around the house. The debug panel (`d`) can force rain, a thunderstorm, snow and wind to preview them.
+
+The camera cannot tilt below the horizon or be dragged under the ground, so a stray swipe on a tablet no longer ends up beneath the house.
+
 ## SSL / HTTPS
 
 When running behind HTTPS, the add-on automatically uses `wss://` for the WebSocket connection. If you use a self-signed certificate, your browser must trust it for the connection to work.
