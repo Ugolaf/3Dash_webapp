@@ -23,6 +23,8 @@ export interface SceneContext {
   sunLight: DirectionalLight;
   glowLayer: GlowLayer | null;
   highlightLayer: HighlightLayer | null;
+  /** Keep the camera above this height (the bottom of the model on screen). */
+  setGroundLevel: (y: number) => void;
   dispose: () => void;
 }
 
@@ -79,7 +81,20 @@ export function createScene(
   camera.lowerRadiusLimit = 5;
   camera.upperRadiusLimit = 60;
   camera.wheelPrecision = 5;
+  // Never tilt past the horizon: below it the view ends up under the house.
+  camera.upperBetaLimit = Tools.ToRadians(85);
   camera.attachControl(canvas, true);
+
+  // Panning can drag the target below the ground; hold it at ground level so
+  // the camera (always above its target thanks to the tilt limit) stays above it.
+  let groundLevel = -Infinity;
+  scene.onBeforeRenderObservable.add(() => {
+    const target = camera.target;
+    if (target.y < groundLevel) target.y = groundLevel;
+  });
+  const setGroundLevel = (y: number) => {
+    groundLevel = y;
+  };
 
   // Ambient fill light — gentle fill so HA lights stand out
   const hemiLight = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
@@ -120,7 +135,7 @@ export function createScene(
     engine.dispose();
   }
 
-  return { engine, scene, camera, hemiLight, sunLight, glowLayer, highlightLayer, dispose };
+  return { engine, scene, camera, hemiLight, sunLight, glowLayer, highlightLayer, setGroundLevel, dispose };
 }
 
 /**

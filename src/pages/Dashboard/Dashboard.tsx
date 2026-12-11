@@ -79,6 +79,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { miredToKelvin, kelvinToRGB } from '../../utils/color';
 import { updateSunPosition, minutesToLabel } from '../../babylon/SunController';
 import { createWeatherEffects, type WeatherEffectsContext } from '../../babylon/WeatherEffects';
+import { PLAN_WEATHER_MARGIN, type WeatherArea } from '../../utils/weather';
 import { fetchWeather, type WeatherData } from '../../services/weatherApi';
 import { showGroundGrid, hideGroundGrid, syncGridColors, disposeGroundGrid, disposeModelShadow, createModelShadow } from '../../babylon/GroundGrid';
 import { createTubeMeshes, updateTubeValue, disposeAllTubes, setTubeTheme, type TubeMap } from '../../babylon/TubeMeshFactory';
@@ -965,6 +966,23 @@ export default function Dashboard() {
 
       ctx.camera.lowerRadiusLimit = result.diagonal * 0.27;
       ctx.camera.upperRadiusLimit = result.diagonal * 5;
+
+      // Keep the camera above the model's lowest point, and fit the weather to the model.
+      const groundY = result.center.y - result.size.y / 2;
+      ctx.setGroundLevel(groundY);
+      const overviewFloor = isOverviewFloor(floorCfg);
+      const weatherArea: WeatherArea = {
+        centerX: result.center.x,
+        centerZ: result.center.z,
+        halfX: result.size.x / 2,
+        halfZ: result.size.z / 2,
+        groundY,
+        topY: result.center.y + result.size.y / 2,
+        // Floor plans have no roof: rain around the house, not in the rooms.
+        excludeFootprint: !overviewFloor,
+        // The exterior model already spans the garden.
+        margin: overviewFloor ? 1 : PLAN_WEATHER_MARGIN,
+      };
       modelSizeRef.current = { x: result.size.x, z: result.size.z };
       modelDiagonalRef.current = result.diagonal;
 
@@ -1100,10 +1118,13 @@ export default function Dashboard() {
 
       // Weather: create once, re-point the cloud-shadow generator on later floors
       if (!weatherRef.current) {
-        weatherRef.current = createWeatherEffects(ctx.scene, sunShadowGen ?? undefined);
+        weatherRef.current = createWeatherEffects(ctx.scene, sunShadowGen ?? undefined, {
+          getNorthOffset: () => northOffsetRef.current,
+        });
       } else {
         weatherRef.current.setShadowGenerator(sunShadowGen ?? undefined);
       }
+      weatherRef.current.setArea(weatherArea);
 
       if (opts.seedFromCache) seedFloorFromCache(floorCfg);
     } catch (e) {

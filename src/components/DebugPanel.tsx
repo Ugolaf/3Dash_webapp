@@ -13,6 +13,25 @@ import type { StripConfig } from '../babylon/LightMeshFactory';
 import type { WeatherEffectsContext } from '../babylon/WeatherEffects';
 import type { WeatherData } from '../services/weatherApi';
 import { isRaining, isSnowing } from '../services/weatherApi';
+import { isThunderstorm } from '../utils/weather';
+
+/** Weather forced from the debug panel (mirrors the Open-Meteo fields). */
+interface DebugWeather {
+  clouds: boolean;
+  cloudCover: number;
+  rain: boolean;
+  rainIntensity: number;
+  storm: boolean;
+  snow: boolean;
+  snowIntensity: number;
+  windSpeed: number;
+  windDirection: number;
+}
+
+const DEFAULT_DEBUG_WEATHER: DebugWeather = {
+  clouds: false, cloudCover: 80, rain: false, rainIntensity: 2, storm: false,
+  snow: false, snowIntensity: 1, windSpeed: 0, windDirection: 270,
+};
 import './DebugPanel.css';
 
 interface Props {
@@ -123,23 +142,23 @@ export default function DebugPanel({
   const roofMeshRef = useState<Mesh | null>(null);
 
   /* --- Weather debug --- */
-  const [debugClouds, setDebugClouds] = useState(false);
-  const [debugCloudCover, setDebugCloudCover] = useState(80);
-  const [debugRain, setDebugRain] = useState(false);
-  const [debugRainIntensity, setDebugRainIntensity] = useState(2);
-  const [debugSnow, setDebugSnow] = useState(false);
-  const [debugSnowIntensity, setDebugSnowIntensity] = useState(1);
+  const [debugWeather, setDebugWeather] = useState<DebugWeather>(DEFAULT_DEBUG_WEATHER);
 
-  // Sync weather debug toggles with real weather when panel opens
+  // Sync weather debug controls with real weather when panel opens
   useEffect(() => {
     if (!open || !currentWeather) return;
     const cw = currentWeather;
-    setDebugClouds(cw.cloud_cover > 10);
-    setDebugCloudCover(Math.max(cw.cloud_cover, 10));
-    setDebugRain(isRaining(cw.weather_code));
-    if (cw.rain > 0) setDebugRainIntensity(Math.max(cw.rain, 0.5));
-    setDebugSnow(isSnowing(cw.weather_code));
-    if (cw.snowfall > 0) setDebugSnowIntensity(Math.max(cw.snowfall, 0.5));
+    setDebugWeather(prev => ({
+      clouds: cw.cloud_cover > 10,
+      cloudCover: Math.max(cw.cloud_cover, 10),
+      rain: isRaining(cw.weather_code) && !isThunderstorm(cw.weather_code),
+      rainIntensity: cw.rain > 0 ? Math.max(cw.rain, 0.5) : prev.rainIntensity,
+      storm: isThunderstorm(cw.weather_code),
+      snow: isSnowing(cw.weather_code),
+      snowIntensity: cw.snowfall > 0 ? Math.max(cw.snowfall, 0.5) : prev.snowIntensity,
+      windSpeed: Math.round(cw.wind_speed_10m ?? 0),
+      windDirection: Math.round(cw.wind_direction_10m ?? 0),
+    }));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── Unfreeze point-light shadow maps while panel is open ── */
@@ -349,52 +368,21 @@ export default function DebugPanel({
 
   /* ── Weather debug helpers ───────────────────────────────── */
 
-  const applyDebugWeather = useCallback((
-    clouds: boolean, cloudCover: number,
-    rain: boolean, rainIntensity: number,
-    snow: boolean, snowIntensity: number,
-  ) => {
+  const updateDebugWeather = useCallback((patch: Partial<DebugWeather>) => {
+    const next = { ...debugWeather, ...patch };
+    setDebugWeather(next);
     const w = weatherRef?.current;
     if (!w) return;
-    const weatherCode = rain ? 61 : snow ? 71 : 0;
     const ccf = w.updateWeather({
-      weather_code: weatherCode,
-      cloud_cover: clouds ? cloudCover : 0,
-      rain: rain ? rainIntensity : 0,
-      snowfall: snow ? snowIntensity : 0,
+      weather_code: next.storm ? 95 : next.rain ? 61 : next.snow ? 71 : 0,
+      cloud_cover: next.clouds ? next.cloudCover : 0,
+      rain: next.rain || next.storm ? next.rainIntensity : 0,
+      snowfall: next.snow ? next.snowIntensity : 0,
+      wind_speed_10m: next.windSpeed,
+      wind_direction_10m: next.windDirection,
     });
     onCloudCoverFactorChange?.(ccf);
-  }, [weatherRef, onCloudCoverFactorChange]);
-
-  const handleDebugClouds = useCallback((v: boolean) => {
-    setDebugClouds(v);
-    applyDebugWeather(v, debugCloudCover, debugRain, debugRainIntensity, debugSnow, debugSnowIntensity);
-  }, [applyDebugWeather, debugCloudCover, debugRain, debugRainIntensity, debugSnow, debugSnowIntensity]);
-
-  const handleDebugCloudCover = useCallback((v: number) => {
-    setDebugCloudCover(v);
-    applyDebugWeather(debugClouds, v, debugRain, debugRainIntensity, debugSnow, debugSnowIntensity);
-  }, [applyDebugWeather, debugClouds, debugRain, debugRainIntensity, debugSnow, debugSnowIntensity]);
-
-  const handleDebugRain = useCallback((v: boolean) => {
-    setDebugRain(v);
-    applyDebugWeather(debugClouds, debugCloudCover, v, debugRainIntensity, debugSnow, debugSnowIntensity);
-  }, [applyDebugWeather, debugClouds, debugCloudCover, debugRainIntensity, debugSnow, debugSnowIntensity]);
-
-  const handleDebugRainIntensity = useCallback((v: number) => {
-    setDebugRainIntensity(v);
-    applyDebugWeather(debugClouds, debugCloudCover, debugRain, v, debugSnow, debugSnowIntensity);
-  }, [applyDebugWeather, debugClouds, debugCloudCover, debugRain, debugSnow, debugSnowIntensity]);
-
-  const handleDebugSnow = useCallback((v: boolean) => {
-    setDebugSnow(v);
-    applyDebugWeather(debugClouds, debugCloudCover, debugRain, debugRainIntensity, v, debugSnowIntensity);
-  }, [applyDebugWeather, debugClouds, debugCloudCover, debugRain, debugRainIntensity, debugSnowIntensity]);
-
-  const handleDebugSnowIntensity = useCallback((v: number) => {
-    setDebugSnowIntensity(v);
-    applyDebugWeather(debugClouds, debugCloudCover, debugRain, debugRainIntensity, debugSnow, v);
-  }, [applyDebugWeather, debugClouds, debugCloudCover, debugRain, debugRainIntensity, debugSnow]);
+  }, [debugWeather, weatherRef, onCloudCoverFactorChange]);
 
   return (
     <div className={`debug-panel${open ? ' open' : ''}`}>
@@ -443,18 +431,21 @@ export default function DebugPanel({
         </Section>
 
         <Section title="Weather" defaultOpen={false}>
-          <Toggle label="Clouds" value={debugClouds} onChange={handleDebugClouds} />
-          {debugClouds && (
-            <Slider label="Cloud Cover %" value={debugCloudCover} min={0} max={100} step={5} onChange={handleDebugCloudCover} />
+          <Toggle label="Clouds" value={debugWeather.clouds} onChange={v => updateDebugWeather({ clouds: v })} />
+          {debugWeather.clouds && (
+            <Slider label="Cloud Cover %" value={debugWeather.cloudCover} min={0} max={100} step={5} onChange={v => updateDebugWeather({ cloudCover: v })} />
           )}
-          <Toggle label="Rain" value={debugRain} onChange={handleDebugRain} />
-          {debugRain && (
-            <Slider label="Rain mm/h" value={debugRainIntensity} min={0.5} max={10} step={0.5} onChange={handleDebugRainIntensity} />
+          <Toggle label="Rain" value={debugWeather.rain} onChange={v => updateDebugWeather({ rain: v })} />
+          <Toggle label="Thunderstorm" value={debugWeather.storm} onChange={v => updateDebugWeather({ storm: v })} />
+          {(debugWeather.rain || debugWeather.storm) && (
+            <Slider label="Rain mm/h" value={debugWeather.rainIntensity} min={0.5} max={10} step={0.5} onChange={v => updateDebugWeather({ rainIntensity: v })} />
           )}
-          <Toggle label="Snow" value={debugSnow} onChange={handleDebugSnow} />
-          {debugSnow && (
-            <Slider label="Snow cm/h" value={debugSnowIntensity} min={0.5} max={5} step={0.5} onChange={handleDebugSnowIntensity} />
+          <Toggle label="Snow" value={debugWeather.snow} onChange={v => updateDebugWeather({ snow: v })} />
+          {debugWeather.snow && (
+            <Slider label="Snow cm/h" value={debugWeather.snowIntensity} min={0.5} max={5} step={0.5} onChange={v => updateDebugWeather({ snowIntensity: v })} />
           )}
+          <Slider label="Wind km/h" value={debugWeather.windSpeed} min={0} max={90} step={5} onChange={v => updateDebugWeather({ windSpeed: v })} />
+          <Slider label="Wind from °" value={debugWeather.windDirection} min={0} max={345} step={15} onChange={v => updateDebugWeather({ windDirection: v })} />
         </Section>
       </div>
     </div>
