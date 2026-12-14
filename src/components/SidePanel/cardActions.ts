@@ -101,6 +101,8 @@ export const ACTION_SERVICES: { value: string; label: string }[] = [
   { value: 'alarm_control_panel.alarm_arm_away', label: 'Arm away' },
   { value: 'alarm_control_panel.alarm_arm_home', label: 'Arm home' },
   { value: 'alarm_control_panel.alarm_arm_night', label: 'Arm night' },
+  { value: 'alarm_control_panel.alarm_trigger', label: 'Trigger alarm' },
+  { value: 'script.turn_on', label: 'Run script (with variables)' },
 ];
 
 /* ── Presets ── */
@@ -118,6 +120,10 @@ export interface ActionPreset {
   activeStates?: string[];
   /** Makes the tap open the keypad sheet of this alarm panel instead of running the service. */
   alarm?: (entities: HAEntityOption[]) => string | undefined;
+  /** Extra service data (e.g. script variables). */
+  data?: Record<string, unknown>;
+  /** Ask for the side panel PIN first (real alarms: no accidental trigger). */
+  requirePin?: boolean;
 }
 
 const domainOf = (e: HAEntityOption) => e.entity_id.split('.')[0];
@@ -128,6 +134,8 @@ const PERIMETER = /p[eé]rim[eé]tr|p[eé]riph[eé]r|perimeter|ext[eé]rieur|out
 const LIGHT_WORD = /(^|[^a-z])(lights?|lumi[eè]res?|lamps?|lampes?|[eé]clairages?|spots?)([^a-z]|$)/i;
 const TURNS_ON = /activ|(^|[^a-z])(arm|on)([^a-z]|$)/i;
 const TURNS_OFF = /d[eé]sactiv|disarm|(^|[^a-z])(off|stop)([^a-z]|$)/i;
+/** The setup's "perimeter alarm went off" reaction script. */
+const TRIGGERED = /d[eé]clench|trigger/i;
 
 function ofDomain(entities: HAEntityOption[], domain: string): HAEntityOption[] {
   return entities.filter(e => domainOf(e) === domain);
@@ -188,6 +196,37 @@ export const ACTION_PRESETS: ActionPreset[] = [
     service: 'turn_on',
     targets: () => [],
     alarm: mainAlarm,
+  },
+  {
+    id: 'simulate_perimeter',
+    label: 'Simulate perimeter alarm',
+    title: 'Simulate perimeter',
+    icon: 'mdi:alarm-light-outline',
+    color: 'orange',
+    // Runs the real reaction (shutters, flashing lights, phone alerts) as if a zone fired.
+    service: 'script.turn_on',
+    targets: es => {
+      const script = ofDomain(es, 'script').find(e => PERIMETER.test(text(e)) && TRIGGERED.test(e.entity_id));
+      return script ? [script.entity_id] : [];
+    },
+    data: { variables: { zone: 'Simulation', source: '3Dash' } },
+    requirePin: true,
+  },
+  {
+    id: 'simulate_alarm',
+    label: 'Simulate alarm',
+    title: 'Simulate alarm',
+    icon: 'mdi:alarm-light',
+    color: 'red',
+    // Alarmo goes straight to "triggered" from any state (siren and all reactions).
+    service: 'alarm_control_panel.alarm_trigger',
+    targets: es => {
+      const panel = mainAlarm(es);
+      return panel ? [panel] : [];
+    },
+    stateEntity: mainAlarm,
+    activeStates: ['triggered'],
+    requirePin: true,
   },
   {
     id: 'lights_off',

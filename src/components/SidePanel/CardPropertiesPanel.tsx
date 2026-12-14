@@ -1,17 +1,21 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { CardColor, SidePanelCard } from '../../types';
+import type { CardColor, SidePanelCard, SidePanelPin } from '../../types';
 import EntityPicker, { type HAEntityOption } from '../EntityPicker';
 import IconPicker from './IconPicker';
 import { ACTION_PRESETS, ACTION_SERVICES, CARD_COLORS, cardColorVar } from './cardActions';
+import { makePin, PIN_PATTERN } from '../../utils/pin';
 import './CardPropertiesPanel.css';
 
 interface Props {
   card: SidePanelCard | null;   // null = add mode
-  onSave: (card: SidePanelCard) => void;
+  /** `pin` is set when a new side panel PIN was typed (it replaces the shared one). */
+  onSave: (card: SidePanelCard, pin?: SidePanelPin) => void;
   onCancel: () => void;
   /** Called on every field change in edit mode so the grid updates live. */
   onPreview?: (card: SidePanelCard) => void;
   haEntities?: HAEntityOption[];
+  /** Whether the side panel already has a PIN for protected cards. */
+  panelPinSet?: boolean;
 }
 
 type CardType = 'script' | 'indicator' | 'graph';
@@ -40,8 +44,25 @@ interface Fields {
   targets: string[];
   stateEntityId: string;
   activeStates: string;
+  dataJson: string;
+  requirePin: boolean;
   longPressEntityId: string;
   doublePressEntityId: string;
+}
+
+/** Optional service data typed as JSON: empty, or an object. */
+function parseServiceData(json: string): { valid: boolean; data?: Record<string, unknown> } {
+  const text = json.trim();
+  if (!text) return { valid: true };
+  try {
+    const value: unknown = JSON.parse(text);
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      return { valid: true, data: value as Record<string, unknown> };
+    }
+  } catch {
+    // Not JSON: reported as invalid below.
+  }
+  return { valid: false };
 }
 
 function splitList(value: string): string[] {
@@ -64,6 +85,7 @@ function buildCard(id: string, f: Fields, x: number, y: number): SidePanelCard {
         icon: f.icon.trim() || undefined,
         color: f.color || undefined,
         activeStates: splitList(f.activeStates).length ? splitList(f.activeStates) : undefined,
+        requirePin: f.requirePin || undefined,
         longPressEntityId: f.longPressEntityId.trim() || undefined,
         doublePressEntityId: f.doublePressEntityId.trim() || undefined,
         layout,
@@ -75,19 +97,14 @@ function buildCard(id: string, f: Fields, x: number, y: number): SidePanelCard {
       }
       const targets = f.targets.map(t => t.trim()).filter(Boolean);
       const service = f.service.trim() || 'turn_on';
-      const activeStates = splitList(f.activeStates);
+      const { data } = parseServiceData(f.dataJson);
       // A lone turn_on keeps the original card shape, which older builds still understand.
-      const plainTurnOn = service === 'turn_on' && targets.length === 1;
+      const plainTurnOn = service === 'turn_on' && targets.length === 1 && !data;
       return {
-        id, type: 'script', title, showTitle: f.showTitle, entityId: targets[0] ?? '',
-        icon: f.icon.trim() || undefined,
-        color: f.color || undefined,
-        action: plainTurnOn ? undefined : { service, entityIds: targets },
+        ...common,
+        entityId: targets[0] ?? '',
+        action: plainTurnOn ? undefined : { service, entityIds: targets, ...(data ? { data } : {}) },
         stateEntityId: f.stateEntityId.trim() || undefined,
-        activeStates: activeStates.length ? activeStates : undefined,
-        longPressEntityId: f.longPressEntityId.trim() || undefined,
-        doublePressEntityId: f.doublePressEntityId.trim() || undefined,
-        layout,
       };
     }
     case 'indicator':
@@ -117,7 +134,7 @@ function initialTargets(card: SidePanelCard | null): string[] {
 
 const isKnownService = (service: string) => ACTION_SERVICES.some(s => s.value === service);
 
-export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview, haEntities = [] }: Props) {
+export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview, haEntities = [], panelPinSet = false }: Props) {
   const isEdit = !!card;
   const script = card?.type === 'script' ? card : null;
 
@@ -151,6 +168,10 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
   const [targets, setTargets] = useState<string[]>(() => initialTargets(card));
   const [stateEntityId, setStateEntityId] = useState(script?.stateEntityId ?? '');
   const [activeStates, setActiveStates] = useState(script?.activeStates?.join(', ') ?? '');
+  const [dataJson, setDataJson] = useState(script?.action?.data ? JSON.stringify(script.action.data, null, 2) : '');
+  const [requirePin, setRequirePin] = useState(!!script?.requirePin);
+  // A new PIN for the whole panel; empty keeps the current one.
+  const [newPin, setNewPin] = useState('');
   const [preset, setPreset] = useState('');
   const [longPressEntityId, setLongPressEntityId] = useState(script?.longPressEntityId ?? '');
   const [doublePressEntityId, setDoublePressEntityId] = useState(script?.doublePressEntityId ?? '');
@@ -182,6 +203,9 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     setTargets([]);
     setStateEntityId('');
     setActiveStates('');
+    setDataJson('');
+    setRequirePin(false);
+    setNewPin('');
     setPreset('');
     setLongPressEntityId('');
     setDoublePressEntityId('');
@@ -189,9 +213,11 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
 
   const fields = useMemo<Fields>(() => ({
     type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
-    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, longPressEntityId, doublePressEntityId,
+    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, dataJson, requirePin,
+    longPressEntityId, doublePressEntityId,
   }), [type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
-    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, longPressEntityId, doublePressEntityId]);
+    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, dataJson, requirePin,
+    longPressEntityId, doublePressEntityId]);
 
   // Push live preview to parent on every field change (edit mode only)
   const emitPreview = useCallback(() => {
@@ -217,12 +243,20 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     setTargets(p.targets(haEntities));
     setStateEntityId(p.stateEntity?.(haEntities) ?? '');
     setActiveStates(p.activeStates?.join(', ') ?? '');
+    setDataJson(p.data ? JSON.stringify(p.data, null, 2) : '');
+    setRequirePin(!!p.requirePin);
   };
 
-  const canSave = title.trim() !== '' && (
+  const dataValid = parseServiceData(dataJson).valid;
+  // A PIN typed under an unticked box is dropped, not saved.
+  const pinTyped = requirePin && newPin !== '';
+  const pinValid = !pinTyped || PIN_PATTERN.test(newPin);
+  // A protected card needs a panel PIN, the current one or the one typed here.
+  const pinReady = type !== 'script' || !requirePin || (pinTyped ? pinValid : panelPinSet);
+  const canSave = title.trim() !== '' && pinValid && pinReady && (
     type !== 'script' ? entityId.trim() !== ''
       : tapMode === 'alarm' ? alarmEntityId.trim() !== ''
-      : targets.length > 0 && service.trim() !== ''
+      : targets.length > 0 && service.trim() !== '' && dataValid
   );
 
   const alarmPanels = useMemo(
@@ -233,7 +267,8 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
   const handleSave = () => {
     if (!canSave) return;
     const id = card?.id ?? `card_${Date.now()}`;
-    onSave(buildCard(id, fields, card?.layout.x ?? 0, card?.layout.y ?? Infinity));
+    const pin = type === 'script' && pinTyped ? makePin(newPin) : undefined;
+    onSave(buildCard(id, fields, card?.layout.x ?? 0, card?.layout.y ?? Infinity), pin);
   };
 
   return (
@@ -364,6 +399,18 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
                       <span className="card-props-hint">No matching entity found — add the targets here.</span>
                     )}
                   </div>
+                  <div className="card-props-field">
+                    <label>Service data (JSON, optional)</label>
+                    <textarea
+                      className={`card-props-json${dataValid ? '' : ' invalid'}`}
+                      value={dataJson}
+                      onChange={e => setDataJson(e.target.value)}
+                      placeholder={'{ "variables": { "zone": "Simulation" } }'}
+                      rows={dataJson ? Math.min(8, dataJson.split('\n').length) : 2}
+                      spellCheck={false}
+                    />
+                    {!dataValid && <span className="card-props-hint card-props-error">Must be a JSON object.</span>}
+                  </div>
 
                   <div className="card-props-section">Status</div>
                   <div className="card-props-field">
@@ -377,6 +424,37 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
                     </div>
                   )}
                 </>
+              )}
+
+              <div className="card-props-section">Protection</div>
+              <label className="card-props-toggle">
+                <input
+                  type="checkbox"
+                  checked={requirePin}
+                  onChange={e => {
+                    setRequirePin(e.target.checked);
+                    if (!e.target.checked) setNewPin('');
+                  }}
+                />
+                <span>Ask for the PIN before running</span>
+              </label>
+              {requirePin && (
+                <div className="card-props-field">
+                  <label>{panelPinSet ? 'Change the side panel PIN (optional)' : 'Side panel PIN'}</label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="new-password"
+                    value={newPin}
+                    onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                    placeholder={panelPinSet ? 'Keep the current PIN' : '4 to 12 digits'}
+                  />
+                  <span className={`card-props-hint${pinValid ? '' : ' card-props-error'}`}>
+                    {pinValid
+                      ? 'One PIN for every protected button of the panel. A guard against accidental taps, not a lock.'
+                      : 'Use 4 to 12 digits.'}
+                  </span>
+                </div>
               )}
 
               <div className="card-props-section">Long Press Action</div>

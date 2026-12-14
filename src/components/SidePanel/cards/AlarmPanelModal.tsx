@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Delete } from 'lucide-react';
 import type { HAState } from '../../../types';
 import type { HALike } from '../../../services/haWebSocket';
 import { getEntityCache } from '../../../services/entityCache';
@@ -10,6 +9,7 @@ import {
 } from '../alarmPanel';
 import { stateLabel } from '../cardActions';
 import CardIcon from './CardIcon';
+import Keypad from './Keypad';
 import '../../LightModal.css';
 import './AlarmPanelModal.css';
 
@@ -29,7 +29,6 @@ interface Props {
 /** How long a refused command may take to show up as a state change before it counts as refused. */
 const OUTCOME_GRACE_MS = 1500;
 const MAX_CODE_LENGTH = 12;
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 /** Alarm keypad sheet, like the alarmo-card: arm modes when disarmed, code + Disarm otherwise. */
 export default function AlarmPanelModal({ entityId, title, icon, color, state, ha, hint, onClose }: Props) {
@@ -181,29 +180,13 @@ export default function AlarmPanelModal({ entityId, title, icon, color, state, h
           )}
 
           {format === 'number' && (
-            <div key={shakeKey} className={`alarm-code${shakeKey ? ' alarm-shake' : ''}`}>
-              <div className="alarm-code-dots" aria-label={`${code.length} digits entered`}>
-                {code.length === 0
-                  ? <span className="alarm-code-placeholder">Code</span>
-                  : Array.from({ length: code.length }, (_, i) => <span key={i} className="alarm-code-dot" />)}
-              </div>
-              <div className="alarm-keypad">
-                {KEYS.map(k => (
-                  <button key={k} type="button" className="alarm-key" onClick={() => press(k)} disabled={busy}>{k}</button>
-                ))}
-                <span />
-                <button type="button" className="alarm-key" onClick={() => press('0')} disabled={busy}>0</button>
-                <button
-                  type="button"
-                  className="alarm-key alarm-key-icon"
-                  onClick={() => setCode(c => c.slice(0, -1))}
-                  disabled={busy || !code}
-                  aria-label="Delete digit"
-                >
-                  <Delete size={20} strokeWidth={1.75} />
-                </button>
-              </div>
-            </div>
+            <Keypad
+              code={code}
+              onPress={press}
+              onDelete={() => setCode(c => c.slice(0, -1))}
+              disabled={busy}
+              shakeKey={shakeKey}
+            />
           )}
 
           {format === 'text' && (

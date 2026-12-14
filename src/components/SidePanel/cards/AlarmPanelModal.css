@@ -263,3 +263,9 @@
 .alarm-shake {
   animation: shake 0.4s ease-out;
 }
+
+/* PIN sheet: runs a protected button, in the card's own color */
+.alarm-action-confirm {
+  background: var(--tile-color);
+  color: #fff;
+}

@@ -7,6 +7,10 @@ import type {
   LightGroup,
 } from "../types";
 import type { AppSettings } from "../services/settingsStore";
+import { makePin } from "../utils/pin";
+
+/** PIN of the demo side panel (shown under the PIN keypad in simulation). */
+export const DEMO_PANEL_PIN = "1234";
 
 // Light-group ids (shared across floors for readability).
 const GROUP_KITCHEN = "40ba9c4b-5b0e-457a-88c5-e36820c53aea";
@@ -735,7 +739,40 @@ export const SIMULATION_CONFIG: AppConfig = {
         activeStates: ["active"],
         layout: { x: 2, y: 9, w: 2, h: 1 },
       },
+      // PIN-protected simulations (demo PIN 1234): the real setup runs its
+      // perimeter reaction script and triggers Alarmo.
+      {
+        id: "sim-action-simulate-perimeter",
+        type: "script" as const,
+        title: "Simulate perimeter",
+        showTitle: true,
+        entityId: "script.perimeter_alarm_triggered",
+        icon: "mdi:alarm-light-outline",
+        color: "orange" as const,
+        action: {
+          service: "script.turn_on",
+          entityIds: ["script.perimeter_alarm_triggered"],
+          data: { variables: { zone: "Simulation", source: "3Dash" } },
+        },
+        requirePin: true,
+        layout: { x: 0, y: 10, w: 2, h: 1 },
+      },
+      {
+        id: "sim-action-simulate-alarm",
+        type: "script" as const,
+        title: "Simulate alarm",
+        showTitle: true,
+        entityId: "alarm_control_panel.home",
+        icon: "mdi:alarm-light",
+        color: "red" as const,
+        action: { service: "alarm_control_panel.alarm_trigger", entityIds: ["alarm_control_panel.home"] },
+        stateEntityId: "alarm_control_panel.home",
+        activeStates: ["triggered"],
+        requirePin: true,
+        layout: { x: 2, y: 10, w: 2, h: 1 },
+      },
     ],
+    pin: makePin(DEMO_PANEL_PIN, "demo"),
   },
   alarm: {
     entityId: "alarm_control_panel.home",

@@ -97,7 +97,7 @@ import GuidedTour from '../../components/GuidedTour/GuidedTour';
 import { dashboardTourSteps } from '../../components/GuidedTour/tourSteps';
 import CardPropertiesPanel from '../../components/SidePanel/CardPropertiesPanel';
 import { SIMULATION_CONFIG, SIMULATION_MODEL_URL, DEMO_HOUSE_MODEL_ID } from '../../data/simulationData';
-import type { AppConfig, DisplayConfig, LightConfig, RemoteButton, HAState, CardLayout, SidePanelCard, SidePanelConfig } from '../../types';
+import type { AppConfig, DisplayConfig, LightConfig, RemoteButton, HAState, CardLayout, SidePanelCard, SidePanelConfig, SidePanelPin } from '../../types';
 import './Dashboard.css';
 
 const LONG_PRESS_MS = 500;
@@ -2248,7 +2248,7 @@ export default function Dashboard() {
     setCardStates(prev => ({ ...known, ...prev }));
   }, []);
 
-  const handleCardSave = useCallback((card: SidePanelCard) => {
+  const handleCardSave = useCallback((card: SidePanelCard, pin?: SidePanelPin) => {
     const config = configRef.current;
     if (!config) return;
     const panel = config.sidePanel ?? { cards: [] };
@@ -2256,7 +2256,8 @@ export default function Dashboard() {
     const updatedCards = exists
       ? panel.cards.map(c => c.id === card.id ? card : c)
       : [...panel.cards, card];
-    const updatedPanel = { ...panel, cards: updatedCards };
+    // A PIN typed in the editor replaces the one shared by all protected cards.
+    const updatedPanel = { ...panel, cards: updatedCards, ...(pin ? { pin } : {}) };
     configRef.current = { ...config, sidePanel: updatedPanel };
     updateConfig({ sidePanel: updatedPanel });
     setSidePanelConfig(updatedPanel);
@@ -2357,6 +2358,7 @@ export default function Dashboard() {
         <CardPropertiesPanel
           card={editingCard}
           haEntities={cardPanelEntities}
+          panelPinSet={!!sidePanelConfig?.pin}
           onSave={handleCardSave}
           onCancel={() => { setCardPanelOpen(false); setEditingCard(null); }}
           onPreview={handleCardPreview}

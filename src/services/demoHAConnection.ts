@@ -127,6 +127,9 @@ const DEMO_SCRIPT_EFFECTS: Record<string, { entityId: string; state: string }> =
   "script.perimeter_alarm_off": { entityId: "input_boolean.perimeter_alarm", state: "off" },
 };
 
+/** Demo stand-in for the real "perimeter alarm went off" reaction: closes every shutter. */
+const DEMO_PERIMETER_REACTION = "script.perimeter_alarm_triggered";
+
 /** Demo scripts that ring a doorbell (an HA event entity), standing in for a real button press. */
 const DEMO_SCRIPT_RINGS: Record<string, string> = {
   "script.demo_ring_gate": "event.gate_ding",
@@ -226,6 +229,7 @@ export class DemoHAConnection {
       this.states.set(scriptId, { entity_id: scriptId, state: "off", attributes: {} });
       this.states.set(entityId, { entity_id: entityId, state: "off", attributes: {} });
     }
+    this.states.set(DEMO_PERIMETER_REACTION, { entity_id: DEMO_PERIMETER_REACTION, state: "off", attributes: {} });
 
     const persisted = loadPersistedStates();
 
@@ -352,6 +356,11 @@ export class DemoHAConnection {
       if (effect && !this.disposed) this.updateState(effect.entityId, effect.state, {});
       const ring = DEMO_SCRIPT_RINGS[entityId];
       if (ring && !this.disposed) this.fireEvent(ring);
+      if (entityId === DEMO_PERIMETER_REACTION && !this.disposed) {
+        for (const id of this.states.keys()) {
+          if (id.startsWith("cover.")) this.moveCover(id, 0);
+        }
+      }
       return;
     }
 
@@ -381,6 +390,10 @@ export class DemoHAConnection {
         if (data?.code !== DEMO_ALARM_CODE) return;
         this.clearAlarmTimer();
         this.updateState(entityId, "disarmed", demoAlarmAttributes("disarmed"));
+      } else if (service === "alarm_trigger") {
+        // Like Alarmo: straight to triggered from any state, no code.
+        this.clearAlarmTimer();
+        this.updateState(entityId, "triggered", demoAlarmAttributes("triggered"));
       } else {
         const next = current?.state === "triggered" ? "disarmed" : "triggered";
         this.clearAlarmTimer();

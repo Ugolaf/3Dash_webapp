@@ -470,6 +470,8 @@ export interface ScriptCard extends BaseCard {
   activeStates?: string[];
   /** Alarm panel whose keypad sheet a tap opens instead of running the action. */
   alarmEntityId?: string;
+  /** Ask for the side panel PIN before any of this card's actions runs. */
+  requirePin?: boolean;
   longPressEntityId?: string;
   doublePressEntityId?: string;
 }
@@ -493,10 +495,17 @@ export interface GraphCard extends BaseCard {
 
 export type SidePanelCard = ScriptCard | IndicatorCard | GraphCard;
 
+/** Salted SHA-256 of the PIN shared by every protected card (see utils/pin). */
+export interface SidePanelPin {
+  salt: string;
+  hash: string;
+}
+
 export interface SidePanelConfig {
   columns?: number;
   rowHeight?: number;
   cards: SidePanelCard[];
+  pin?: SidePanelPin;
 }
 
 export interface HAHistoryPoint {

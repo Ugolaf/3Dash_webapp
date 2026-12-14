@@ -19,18 +19,35 @@ interface Props {
   state?: HAState;
   /** Opens the alarm keypad sheet; tapping an alarm card calls this instead of running an action. */
   onOpenAlarm?: () => void;
+  /** Asks for the side panel PIN; resolves true once it was entered. */
+  confirmPin?: () => Promise<boolean>;
 }
 
-export default function ScriptCardView({ card, ha, state, onOpenAlarm }: Props) {
+export default function ScriptCardView({ card, ha, state, onOpenAlarm, confirmPin }: Props) {
   const [feedback, setFeedback] = useState<FeedbackState>('idle');
   const feedbackTimer = useRef<ReturnType<typeof setTimeout>>();
   const tapTimer = useRef<ReturnType<typeof setTimeout>>();
   const longPressTimer = useRef<ReturnType<typeof setTimeout>>();
   const tapCount = useRef(0);
   const longPressFired = useRef(false);
+  const pinPending = useRef(false);
+
+  /** Protected cards fail closed without the PIN; one prompt at a time. */
+  const unlock = useCallback(async (): Promise<boolean> => {
+    if (!card.requirePin) return true;
+    if (pinPending.current) return false;
+    pinPending.current = true;
+    try {
+      return (await confirmPin?.()) === true;
+    } finally {
+      pinPending.current = false;
+    }
+  }, [card.requirePin, confirmPin]);
 
   const run = useCallback(async (action: CardAction) => {
     if (!ha || feedback === 'loading') return;
+    // Tap, double and long press alike.
+    if (!(await unlock())) return;
     clearTimeout(feedbackTimer.current);
     setFeedback('loading');
     try {
@@ -40,15 +57,19 @@ export default function ScriptCardView({ card, ha, state, onOpenAlarm }: Props) 
       setFeedback('error');
     }
     feedbackTimer.current = setTimeout(() => setFeedback('idle'), 1500);
-  }, [ha, feedback]);
+  }, [ha, feedback, unlock]);
 
   const turnOn = useCallback((entityId: string) => run({ service: 'turn_on', entityIds: [entityId] }), [run]);
 
-  const handleTap = useCallback(() => {
-    // An alarm card only ever opens its keypad (never in grid edit mode, where there is no handler).
-    if (card.alarmEntityId) onOpenAlarm?.();
-    else run(cardTapAction(card));
-  }, [card, run, onOpenAlarm]);
+  const handleTap = useCallback(async () => {
+    // An alarm card only ever opens its keypad (never in grid edit mode, where there is no handler),
+    // and only past the PIN when it is protected.
+    if (card.alarmEntityId) {
+      if (onOpenAlarm && await unlock()) onOpenAlarm();
+    } else {
+      run(cardTapAction(card));
+    }
+  }, [card, run, onOpenAlarm, unlock]);
 
   const handleDoubleTap = useCallback(() => {
     if (card.doublePressEntityId) {

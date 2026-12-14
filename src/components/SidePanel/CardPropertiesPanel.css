@@ -388,6 +388,33 @@
   cursor: not-allowed;
 }
 
+.card-props-json {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  background: var(--fill);
+  border: none;
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 9px 12px;
+  outline: none;
+}
+
+.card-props-json:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.card-props-json.invalid {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 70%, transparent);
+}
+
+.card-props-error {
+  color: var(--red);
+}
+
 /* === Card edit overlay (edit/delete buttons) === */
 .card-edit-overlay {
   position: absolute;

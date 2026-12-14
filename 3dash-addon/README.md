@@ -27,7 +27,7 @@ Your browser may show a certificate warning on first visit -- this is normal (se
 - Wall displays with live sensor data
 - Animated network throughput tubes
 - Real-time sun positioning and live weather (rain, snow, lightning, wind)
-- Configurable side panel with action buttons (MDI icons, presets for shutters, alarms and lights, alarm keypad with code), indicators, and graphs (hidden while empty)
+- Configurable side panel with action buttons (MDI icons, presets for shutters, alarms and lights, alarm keypad with code, PIN-protected alarm simulations), indicators, and graphs (hidden while empty)
 - Built-in config editor and onboarding wizard
 - Backup and restore
 - Dark and light themes

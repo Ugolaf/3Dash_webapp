@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { GridLayout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -9,10 +9,12 @@ import IndicatorCardView from './cards/IndicatorCardView';
 import GraphCardView from './cards/GraphCardView';
 import IndicatorModal from './cards/IndicatorModal';
 import AlarmPanelModal from './cards/AlarmPanelModal';
+import PinPromptModal from './cards/PinPromptModal';
 import { cardColorVar, cardFollowedEntity } from './cardActions';
 import { useDemoMode } from '../../contexts/DemoModeContext';
 import { useSimulationMode } from '../../contexts/SimulationModeContext';
 import { DEMO_ALARM_CODE } from '../../services/demoHAConnection';
+import { DEMO_PANEL_PIN } from '../../data/simulationData';
 import '../SidePanel/CardPropertiesPanel.css';
 
 interface Props {
@@ -31,6 +33,12 @@ interface Props {
 
 const MOBILE_QUERY = '(max-width: 768px)';
 
+/** A protected card waiting for the PIN sheet's answer. */
+interface PinRequest {
+  card: ScriptCard;
+  resolve: (ok: boolean) => void;
+}
+
 function useIsMobile() {
   const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
   useEffect(() => {
@@ -46,6 +54,21 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
   const isMobile = useIsMobile();
   const [selectedIndicator, setSelectedIndicator] = useState<IndicatorCard | null>(null);
   const [alarmCard, setAlarmCard] = useState<ScriptCard | null>(null);
+  const [pinRequest, setPinRequest] = useState<PinRequest | null>(null);
+  // Mirrors the open request so a newer one can dismiss it (its card must not wait forever).
+  const pinRequestRef = useRef<PinRequest | null>(null);
+
+  const requestPin = (card: ScriptCard) => new Promise<boolean>(resolve => {
+    // Never run a protected action from the layout editor.
+    if (editMode) {
+      resolve(false);
+      return;
+    }
+    pinRequestRef.current?.resolve(false);
+    const request = { card, resolve };
+    pinRequestRef.current = request;
+    setPinRequest(request);
+  });
   const { demoMode } = useDemoMode();
   const { simulationMode } = useSimulationMode();
 
@@ -60,6 +83,7 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
             ha={ha}
             state={followed ? cardStates[followed] : undefined}
             onOpenAlarm={editMode ? undefined : () => setAlarmCard(card)}
+            confirmPin={() => requestPin(card)}
           />
         );
       }
@@ -131,6 +155,23 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
     />
   );
 
+  const pinModal = pinRequest && (
+    <PinPromptModal
+      key={pinRequest.card.id}
+      title={pinRequest.card.title}
+      icon={pinRequest.card.icon}
+      color={cardColorVar(pinRequest.card.color)}
+      pin={config.pin}
+      // Only the simulation config carries the demo PIN; demo mode uses the user's own.
+      hint={simulationMode ? `Demo PIN: ${DEMO_PANEL_PIN}` : undefined}
+      onResult={ok => {
+        pinRequest.resolve(ok);
+        pinRequestRef.current = null;
+        setPinRequest(null);
+      }}
+    />
+  );
+
   const modal = selectedIndicator && (
     <IndicatorModal
       card={selectedIndicator}
@@ -167,6 +208,7 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
         </div>
         {modal}
         {alarmModal}
+        {pinModal}
       </>
     );
   }
@@ -197,6 +239,7 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
       </GridLayout>
       {modal}
       {alarmModal}
+      {pinModal}
     </>
   );
 }
