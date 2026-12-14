@@ -59,7 +59,7 @@ The side panel stays hidden until you add a card; a floating **Settings** button
 
 Open **Settings > Edit Grid**, press **Add Card** and pick the **Action** type. The button calls a Home Assistant service when tapped:
 
-- **Start from** fills the card from a preset (open all shutters, close all shutters, perimeter alarm, alarm keypad, all lights off) and picks the matching entities from your Home Assistant. Check the targets before saving: a smart plug that drives a lamp is only included in *All lights off* when its name says so, and you can add or remove any entity.
+- **Start from** fills the card from a preset (open all shutters, close all shutters, perimeter alarm, alarm keypad, simulate perimeter alarm, simulate alarm, all lights off) and picks the matching entities from your Home Assistant. Check the targets before saving: a smart plug that drives a lamp is only included in *All lights off* when its name says so, and you can add or remove any entity.
 - **Icon** takes any Home Assistant icon such as `mdi:shield-lock`, with suggestions as you type, or a Lucide name. **Color** tints the button.
 - **Service** is *Turn on* by default (scripts, scenes, switches). A plain service like *Turn off* runs in each target's own domain, so one button can switch off `light.*` and `switch.*` entities together; **Other service…** accepts any `domain.service`.
 - **Follow entity** shows that entity's state under the title (for example *Armed away*) and lights the button up while it is in one of the **Highlighted when** states.
@@ -71,6 +71,17 @@ Set **On tap** to **Open the alarm keypad** (or start from the *Alarm keypad* pr
 - While disarmed, one button per arm mode the panel supports (for Alarmo: *Away* and *Home*). If a door or window blocks arming, the sheet lists the open sensors.
 - During the exit or entry delay, a countdown shows the seconds left.
 - While armed, a keypad asks for the code whenever Home Assistant requires one, then **Disarm**. Home Assistant checks the code; 3Dash never stores it. A wrong code shakes the keypad.
+
+### PIN-protected buttons
+
+Tick **Ask for the PIN before running** (under *Protection*) so that any press of the button (tap, double or long press) first asks for the side panel PIN. One PIN is shared by every protected button; set it, or change it, in the editor of any protected button (4 to 12 digits). 3Dash keeps only a salted hash of it. It prevents accidental taps on a wall tablet; it is not a lock, since the browser already holds your Home Assistant token.
+
+Two presets come protected:
+
+- **Simulate perimeter alarm** runs your perimeter reaction script for real (for example `script.alarme_peripherique_declenchee`) with `zone: Simulation` and `source: 3Dash`: shutters close, outdoor lights flash and the phone alerts go out.
+- **Simulate alarm** calls `alarm_control_panel.alarm_trigger` on your Alarmo panel. Alarmo goes straight to *triggered*, even when disarmed: the siren sounds and every alarm reaction runs. Disarm it with your Alarmo code from the alarm keypad button.
+
+**Service data (JSON, optional)** adds service data to an action, such as script `variables`.
 
 ## Weather and camera
 
