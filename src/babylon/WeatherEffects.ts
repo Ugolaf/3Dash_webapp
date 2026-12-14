@@ -14,7 +14,9 @@ import { isThunderstorm, rainLevel, randomDropPoint, snowLevel, windVelocity, ty
 
 /** Rain at terminal velocity (m/s): long straight streaks. */
 const RAIN_FALL_SPEED = 13;
-const RAIN_MAX_RATE = 3500;
+const RAIN_MAX_RATE = 2200;
+/** Drizzle: the lightest rain still shown. */
+const RAIN_MIN_RATE = 250;
 /** Share of drops that throw a visible splash on the ground. */
 const SPLASH_RATIO = 0.2;
 const SNOW_FALL_SPEED = 1.1;
@@ -131,8 +133,8 @@ export function createWeatherEffects(
   rain.maxSize = 0.06;
   rain.minScaleX = 1;
   rain.maxScaleX = 1;
-  rain.minScaleY = 9;
-  rain.maxScaleY = 14;
+  rain.minScaleY = 7;
+  rain.maxScaleY = 11;
   rain.minEmitPower = 1;
   rain.maxEmitPower = 1;
   rain.gravity = Vector3.Zero();
@@ -271,11 +273,11 @@ export function createWeatherEffects(
     const isLight = (bg.r + bg.g + bg.b) / 3 > 0.5;
     // Rain is blue rather than white so it also reads over the pale model and ground.
     if (isLight) {
-      tint(rain, 0.12, 0.3, 0.62, 0.75);
+      tint(rain, 0.12, 0.3, 0.62, 0.7);
       tint(splash, 0.12, 0.3, 0.62, 0.85);
       tint(snow, 0.55, 0.6, 0.75, 0.95);
     } else {
-      tint(rain, 0.5, 0.7, 1, 0.8);
+      tint(rain, 0.5, 0.7, 1, 0.75);
       tint(splash, 0.45, 0.68, 1, 0.95);
       tint(snow, 1, 1, 1, 0.9);
     }
@@ -293,7 +295,7 @@ export function createWeatherEffects(
         splash.start();
         rainActive = true;
       }
-      rain.emitRate = 400 + rainAmount * (RAIN_MAX_RATE - 400);
+      rain.emitRate = RAIN_MIN_RATE + rainAmount * (RAIN_MAX_RATE - RAIN_MIN_RATE);
       splash.emitRate = rain.emitRate * SPLASH_RATIO;
     } else if (rainActive) {
       rain.emitRate = 0;
