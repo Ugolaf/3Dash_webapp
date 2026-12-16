@@ -4,7 +4,7 @@ import {
   Server, Palette, Box, MonitorCloud, Hand, Cog, Info,
   Lightbulb, LayoutTemplate, ChevronLeft, X,
   Monitor, Smartphone, Search, RotateCw, Move,
-  Github, HeartHandshake, Scale,
+  Github, Scale, Tag,
 } from 'lucide-react';
 import { buildWsUrl, type HAConnectionStatus } from '../services/haWebSocket';
 import type { HASettings, AlarmConfig, PerimeterConfig } from '../types';
@@ -19,6 +19,7 @@ import {
   PRIMARY_ACCENTS, STATUS_ACCENTS,
   PANEL_BG_DARK, PANEL_BG_LIGHT,
 } from '../contexts/ThemeContext';
+import { APP_VERSION, REPOSITORY_URL } from '../appInfo';
 import './SettingsModal.css';
 
 type Section = 'main' | 'connection' | 'appearance' | 'render' | 'environment' | 'controls' | 'system' | 'infos';
@@ -1041,31 +1042,32 @@ export default function SettingsModal({
             {(section === 'infos' || (animating && prevSection === 'infos')) && (
               <div className="settings-page">
                 <div className="settings-section">
+                  <div className="settings-section-label">Version</div>
+                  <div className="settings-infos-line settings-infos-version">
+                    <Tag size={16} strokeWidth={1.5} />
+                    <span>{APP_VERSION}</span>
+                  </div>
+                </div>
+
+                <div className="settings-section">
                   <div className="settings-section-label">Repository</div>
                   <a
                     className="settings-action-btn settings-repo-link"
-                    href="https://github.com/Kdcius/3Dash_webapp"
+                    href={REPOSITORY_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
                     <Github size={16} strokeWidth={1.5} />
-                    <span>3Dash_webapp</span>
+                    <span>Ugolaf/3Dash_webapp</span>
                   </a>
                 </div>
 
                 <div className="settings-section">
                   <div className="settings-section-label">License</div>
-                  <div className="settings-infos-license">
+                  <div className="settings-infos-line">
                     <Scale size={16} strokeWidth={1.5} />
                     <span>Apache-2.0</span>
                   </div>
-                </div>
-
-                <div className="settings-divider" />
-
-                <div className="settings-infos-footer">
-                  <HeartHandshake size={16} strokeWidth={1.5} />
-                  <span>Built with love in Montpellier</span>
                 </div>
               </div>
             )}

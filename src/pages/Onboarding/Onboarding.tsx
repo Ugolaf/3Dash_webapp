@@ -5,6 +5,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useDemoMode } from '../../contexts/DemoModeContext';
 import { useSimulationMode } from '../../contexts/SimulationModeContext';
 import { getConfig, updateConfig, importBackup, getModelBlob } from '../../services/configApi';
+import { APP_VERSION, REPOSITORY_URL } from '../../appInfo';
 import { getSettings, getSetting } from '../../services/settingsStore';
 import WelcomeStep from './steps/WelcomeStep';
 import ImportReportStep from './steps/ImportReportStep';
@@ -292,13 +293,14 @@ export default function Onboarding() {
 
       <a
         className="onboarding-github-link"
-        href="https://github.com/Kdcius/3Dash_webapp"
+        href={REPOSITORY_URL}
         target="_blank"
         rel="noopener noreferrer"
         title="View on GitHub"
       >
         <Github size={28} strokeWidth={1.5} />
       </a>
+      <span className="onboarding-version">{APP_VERSION}</span>
     </div>
   );
 }
