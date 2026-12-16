@@ -102,6 +102,14 @@ The camera cannot tilt below the horizon or be dragged under the ground, so a st
 
 When running behind HTTPS, the add-on automatically uses `wss://` for the WebSocket connection. If you use a self-signed certificate, your browser must trust it for the connection to work.
 
+## Phones and several devices
+
+3Dash keeps its configuration and 3D models in each browser, so every device (and every app: Safari and the Home Assistant app count as two) has to be set up once, for instance with **Import Backup**.
+
+On an iPhone, when 3Dash is embedded in Home Assistant, both must be on the same domain (for example `ha.example.com` and `3dash.example.com`). If the Home Assistant app opens a local address such as `http://192.168.1.10:8123`, iOS erases the storage of the embedded page each time the app restarts and 3Dash shows its welcome screen again.
+
+**Settings > Infos** shows the version a device is running; the welcome screen shows it at the top left. A device picks up a new version when 3Dash comes back to the foreground.
+
 ## Backup and restore
 
 You can export your full configuration (floors, entities, settings, and every floor's 3D model) as a ZIP file from the settings panel. Use this to back up your setup or transfer it to another instance.
