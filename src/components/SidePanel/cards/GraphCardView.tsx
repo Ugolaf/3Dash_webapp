@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import type { GraphCard, HAHistoryPoint } from '../../../types';
 import { fetchHistory, generateDemoHistory } from '../../../services/haHistoryApi';
+import { pollWithRetry } from '../../../utils/polling';
 import { useDemoMode } from '../../../contexts/DemoModeContext';
 import { useSimulationMode } from '../../../contexts/SimulationModeContext';
 import CardShell from './CardShell';
@@ -23,23 +24,15 @@ export default function GraphCardView({ card }: Props) {
       return;
     }
 
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const data = await fetchHistory(card.entityId, card.period);
-        if (!cancelled) {
-          setPoints(data);
-          setError(false);
-        }
-      } catch {
-        if (!cancelled) setError(true);
-      }
-    };
-
-    load();
-    const interval = setInterval(load, (card.refreshInterval ?? 300) * 1000);
-    return () => { cancelled = true; clearInterval(interval); };
+    return pollWithRetry({
+      load: () => fetchHistory(card.entityId, card.period),
+      onData: data => {
+        setPoints(data);
+        setError(false);
+      },
+      onError: () => setError(true),
+      intervalMs: (card.refreshInterval ?? 300) * 1000,
+    });
   }, [card.entityId, card.period, card.refreshInterval, demoMode, simulationMode]);
 
   // Parse numeric values and timestamps

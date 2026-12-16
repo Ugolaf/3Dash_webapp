@@ -44,6 +44,8 @@ export class HAConnection {
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private pongTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
+  /** Home Assistant accepted the token on the current socket. */
+  private authenticated = false;
   private pendingResults = new Map<number, { resolve: (value?: unknown) => void; reject: (err: Error) => void }>();
 
   constructor(options: HAConnectOptions, callbacks: HACallbacks) {
@@ -53,6 +55,7 @@ export class HAConnection {
 
   connect(): void {
     if (this.disposed) return;
+    this.authenticated = false;
     this.callbacks.onStatusChanged?.('connecting');
 
     const { url, port } = this.options;
@@ -72,6 +75,7 @@ export class HAConnection {
       }
 
       if (msg.type === 'auth_ok') {
+        this.authenticated = true;
         this.callbacks.onStatusChanged?.('connected');
         // Subscribe to state changes
         this.send({ id: this.msgId++, type: 'subscribe_events', event_type: 'state_changed' });
@@ -116,6 +120,7 @@ export class HAConnection {
     };
 
     this.ws.onclose = () => {
+      this.authenticated = false;
       this.stopHeartbeat();
       for (const p of this.pendingResults.values()) p.reject(new Error('Connection closed'));
       this.pendingResults.clear();
@@ -190,8 +195,9 @@ export class HAConnection {
     }
   }
 
+  /** Ready for commands: an open socket is not enough, HA drops it if anything but auth comes first. */
   get isConnected(): boolean {
-    return this.ws?.readyState === WebSocket.OPEN;
+    return this.authenticated && this.ws?.readyState === WebSocket.OPEN;
   }
 
   dispose(): void {
