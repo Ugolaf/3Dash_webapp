@@ -173,8 +173,15 @@
 }
 
 /* Keep footer actions at the bottom of the glass */
-.side-panel-content > button:first-of-type {
+/* Footer buttons stick to the bottom of the panel, below the cards. */
+.side-panel-footer {
+  flex-shrink: 0;
   margin-top: auto;
+  padding-top: 8px;
+}
+
+.side-panel-footer > button:first-of-type {
+  margin-top: 0;
 }
 
 .side-panel-settings-btn:active,
@@ -467,6 +474,17 @@
   color: color-mix(in srgb, var(--tile-color) 75%, var(--text));
 }
 
+/* Tall tile: room for a third line before a long title is cut. */
+@container (min-height: 96px) {
+  .script-card .script-card-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    white-space: normal;
+  }
+}
+
 /* Wide tile: icon on the left, label and status stacked beside it. */
 @container (min-aspect-ratio: 8/5) {
   .script-card {
@@ -552,6 +570,22 @@
   45% { transform: translateX(-3px); }
   60% { transform: translateX(3px); }
   75% { transform: translateX(-1px); }
+}
+
+/* Space card: only drawn while editing the grid */
+.spacer-card {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--card-radius);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 /* Indicator card — icon + value side by side, centered */

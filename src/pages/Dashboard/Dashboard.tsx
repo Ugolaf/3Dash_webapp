@@ -96,6 +96,7 @@ import SettingsModal from '../../components/SettingsModal';
 import GuidedTour from '../../components/GuidedTour/GuidedTour';
 import { dashboardTourSteps } from '../../components/GuidedTour/tourSteps';
 import CardPropertiesPanel from '../../components/SidePanel/CardPropertiesPanel';
+import { hasVisibleCards, withLayouts } from '../../components/SidePanel/spacerLayout';
 import { SIMULATION_CONFIG, SIMULATION_MODEL_URL, DEMO_HOUSE_MODEL_ID } from '../../data/simulationData';
 import type { AppConfig, DisplayConfig, LightConfig, RemoteButton, HAState, CardLayout, SidePanelCard, SidePanelConfig, SidePanelPin } from '../../types';
 import './Dashboard.css';
@@ -106,7 +107,7 @@ const LONG_PRESS_MS = 500;
 function sidePanelEntityIds(panel: SidePanelConfig | undefined): Set<string> {
   const ids = new Set<string>();
   for (const c of panel?.cards ?? []) {
-    if (c.entityId) ids.add(c.entityId);
+    if (c.type !== 'spacer' && c.entityId) ids.add(c.entityId);
     if (c.type === 'indicator' && c.climateEntityId) ids.add(c.climateEntityId);
     if (c.type === 'script' && c.stateEntityId) ids.add(c.stateEntityId);
     if (c.type === 'script' && c.alarmEntityId) ids.add(c.alarmEntityId);
@@ -1702,7 +1703,7 @@ export default function Dashboard() {
       setActiveHAConnection(demo);
       const sensorIds: string[] = [];
       for (const c of config.sidePanel?.cards ?? []) {
-        if (c.type !== 'script') sensorIds.push(c.entityId);
+        if (c.type === 'indicator' || c.type === 'graph') sensorIds.push(c.entityId);
         if (c.type === 'indicator' && c.climateEntityId) sensorIds.push(c.climateEntityId);
       }
       // Include display source entity IDs (union across floors) in demo mode
@@ -2194,18 +2195,17 @@ export default function Dashboard() {
   const handleGridLayoutChange = useCallback((layouts: Record<string, CardLayout>) => {
     const config = configRef.current;
     if (!config?.sidePanel) return;
-    const updatedCards = config.sidePanel.cards.map(card => {
-      const newLayout = layouts[card.id];
-      return newLayout ? { ...card, layout: newLayout } : card;
-    });
-    const updatedPanel = { ...config.sidePanel, cards: updatedCards };
+    const updatedPanel = withLayouts(config.sidePanel, layouts);
     configRef.current = { ...config, sidePanel: updatedPanel };
-    setSidePanelConfig(updatedPanel);
+    // Apply the positions to what is on screen: while a card is edited that is
+    // its live preview, which the saved config must not overwrite.
+    setSidePanelConfig(prev => (prev ? withLayouts(prev, layouts) : updatedPanel));
     // Sync editing card layout if properties panel is open
     setEditingCard(prev => {
       if (!prev) return prev;
-      const newLayout = layouts[prev.id];
-      return newLayout ? { ...prev, layout: newLayout } : prev;
+      const l = layouts[prev.id];
+      const same = !l || (l.x === prev.layout.x && l.y === prev.layout.y && l.w === prev.layout.w && l.h === prev.layout.h);
+      return same ? prev : { ...prev, layout: l };
     });
     try { updateConfig({ sidePanel: updatedPanel }); } catch (err) {
       console.warn('[Config] Failed to save grid layout:', err);
@@ -2327,7 +2327,7 @@ export default function Dashboard() {
 
 
   return (
-    <div className="dashboard-wrapper" style={{ '--panel-size': `${((sidePanelConfig?.cards?.length && !panelCollapsed) || gridEditMode) ? panelSize : 0}px` } as React.CSSProperties}>
+    <div className="dashboard-wrapper" style={{ '--panel-size': `${((hasVisibleCards(sidePanelConfig) && !panelCollapsed) || gridEditMode) ? panelSize : 0}px` } as React.CSSProperties}>
       <SidePanel
         config={sidePanelConfig}
         ha={haRef.current}
@@ -2360,7 +2360,12 @@ export default function Dashboard() {
           haEntities={cardPanelEntities}
           panelPinSet={!!sidePanelConfig?.pin}
           onSave={handleCardSave}
-          onCancel={() => { setCardPanelOpen(false); setEditingCard(null); }}
+          onCancel={() => {
+            setCardPanelOpen(false);
+            setEditingCard(null);
+            // Drop the live preview of the cancelled edit.
+            setSidePanelConfig(configRef.current?.sidePanel);
+          }}
           onPreview={handleCardPreview}
         />
       )}

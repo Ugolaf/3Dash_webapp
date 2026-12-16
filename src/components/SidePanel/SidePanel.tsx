@@ -3,6 +3,7 @@ import { Settings, Plus, LogOut, PanelLeftOpen, PanelBottomOpen } from 'lucide-r
 import type { SidePanelConfig, SidePanelCard, HAState, CardLayout } from '../../types';
 import type { HALike } from '../../services/haWebSocket';
 import CardGrid from './CardGrid';
+import { hasVisibleCards } from './spacerLayout';
 import './SidePanel.css';
 
 interface Props {
@@ -41,12 +42,13 @@ const COLLAPSE_OVERDRAG = 40;
 
 export default function SidePanel({ config, ha, cardStates, onSettingsOpen, panelSize, onPanelResize, collapsed, onCollapsedChange, editMode, onEditDone, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete, onCardAdd, onExitSimulation }: Props) {
   const innerRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   const [gridSize, setGridSize] = useState({ width: panelSize - PANEL_CHROME, height: 200 });
   const dragging = useRef(false);
   /** Pixels dragged past the minimum size; the glass follows the pointer out of view. */
   const [overdrag, setOverdrag] = useState(0);
   // An empty panel is just chrome around a Settings button: hide it and float the controls instead.
-  const hasCards = !!config && config.cards.length > 0;
+  const hasCards = hasVisibleCards(config);
   const visible = (hasCards && !collapsed) || !!editMode;
   // Edit mode needs the panel open; an empty panel is already hidden.
   const canCollapse = hasCards && !editMode;
@@ -55,14 +57,19 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
     const el = innerRef.current;
     if (!el) return;
     // Measure the real content box so the grid follows the glass inset and padding.
-    const observer = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        setGridSize({ width: entry.contentRect.width, height: entry.contentRect.height });
-      }
-    });
+    // The height left for the cards stops above the footer buttons.
+    const measure = () => {
+      const box = getComputedStyle(el);
+      const width = el.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      const inner = el.clientHeight - parseFloat(box.paddingTop) - parseFloat(box.paddingBottom);
+      const height = Math.max(0, inner - (footerRef.current?.offsetHeight ?? 0));
+      setGridSize(prev => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
+    if (footerRef.current) observer.observe(footerRef.current);
     return () => observer.disconnect();
-  }, [visible]);
+  }, [visible, editMode, !!onExitSimulation, !!onSettingsOpen]);
 
   // Detect mobile layout (matches CSS media query)
   const isMobile = useCallback(() => window.matchMedia('(max-width: 768px)').matches, []);
@@ -184,32 +191,34 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
               onCardDelete={onCardDelete}
             />
           )}
-          {editMode ? (
-            <>
-              <button className="side-panel-add-btn" onClick={onCardAdd}>
-                <Plus size={15} strokeWidth={2} />
-                Add Card
-              </button>
-              <button className="side-panel-done-btn" onClick={onEditDone}>
-                Done
-              </button>
-            </>
-          ) : (
-            <>
-              {onSettingsOpen && (
-                <button className="side-panel-settings-btn" onClick={onSettingsOpen}>
-                  <Settings size={15} strokeWidth={1.75} />
-                  Settings
+          <div className="side-panel-footer" ref={footerRef}>
+            {editMode ? (
+              <>
+                <button className="side-panel-add-btn" onClick={onCardAdd}>
+                  <Plus size={15} strokeWidth={2} />
+                  Add Card
                 </button>
-              )}
-              {onExitSimulation && (
-                <button className="side-panel-exit-sim-btn" onClick={onExitSimulation}>
-                  <LogOut size={15} strokeWidth={2} />
-                  Exit Simulation
+                <button className="side-panel-done-btn" onClick={onEditDone}>
+                  Done
                 </button>
-              )}
-            </>
-          )}
+              </>
+            ) : (
+              <>
+                {onSettingsOpen && (
+                  <button className="side-panel-settings-btn" onClick={onSettingsOpen}>
+                    <Settings size={15} strokeWidth={1.75} />
+                    Settings
+                  </button>
+                )}
+                {onExitSimulation && (
+                  <button className="side-panel-exit-sim-btn" onClick={onExitSimulation}>
+                    <LogOut size={15} strokeWidth={2} />
+                    Exit Simulation
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
       <div

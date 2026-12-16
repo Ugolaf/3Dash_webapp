@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { GridLayout } from 'react-grid-layout';
+import { verticalCompactor } from 'react-grid-layout/core';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import type { SidePanelConfig, SidePanelCard, HAState, CardLayout, IndicatorCard, ScriptCard } from '../../types';
@@ -11,6 +12,7 @@ import IndicatorModal from './cards/IndicatorModal';
 import AlarmPanelModal from './cards/AlarmPanelModal';
 import PinPromptModal from './cards/PinPromptModal';
 import { cardColorVar, cardFollowedEntity } from './cardActions';
+import { expandFillSpacers, inReadingOrder, rowsThatFit, type GridItem } from './spacerLayout';
 import { useDemoMode } from '../../contexts/DemoModeContext';
 import { useSimulationMode } from '../../contexts/SimulationModeContext';
 import { DEMO_ALARM_CODE } from '../../services/demoHAConnection';
@@ -22,6 +24,7 @@ interface Props {
   ha: HALike | null;
   cardStates: Record<string, HAState>;
   width: number;
+  /** Height left for the cards (panel minus its footer buttons), to size fill spacers. */
   height?: number;
   editMode?: boolean;
   onLayoutChange?: (layouts: Record<string, CardLayout>) => void;
@@ -50,7 +53,7 @@ function useIsMobile() {
   return mobile;
 }
 
-export default function CardGrid({ config, ha, cardStates, width, editMode, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete }: Props) {
+export default function CardGrid({ config, ha, cardStates, width, height = 0, editMode, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete }: Props) {
   const isMobile = useIsMobile();
   const [selectedIndicator, setSelectedIndicator] = useState<IndicatorCard | null>(null);
   const [alarmCard, setAlarmCard] = useState<ScriptCard | null>(null);
@@ -95,6 +98,11 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
         );
       case 'graph':
         return <GraphCardView card={card} />;
+      case 'spacer':
+        // Invisible on the dashboard; a dashed box in the editor so it can be dragged and selected.
+        return editMode
+          ? <div className="spacer-card">{card.fill ? 'Space · fills to the bottom' : 'Space'}</div>
+          : null;
     }
   };
 
@@ -122,21 +130,36 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
   const rowHeight = config.rowHeight ?? 80;
   const MARGIN = 8;
 
-  const layout = config.cards.map(card => ({
-    i: card.id,
-    x: card.layout.x,
-    y: card.layout.y,
-    w: card.layout.w,
-    h: card.layout.h,
-    minW: 1,
-    minH: 1,
-  }));
+  const fillIds = new Set(config.cards.filter(c => c.type === 'spacer' && c.fill).map(c => c.id));
+  const layout = expandFillSpacers(
+    config.cards.map(card => ({
+      i: card.id,
+      x: card.layout.x,
+      y: card.layout.y,
+      w: card.layout.w,
+      h: card.layout.h,
+      minW: 1,
+      minH: 1,
+      // Its height is computed, so a resize handle would do nothing.
+      isResizable: fillIds.has(card.id) ? false : undefined,
+    })),
+    fillIds,
+    cols,
+    rowsThatFit(height, rowHeight, MARGIN),
+    (items: GridItem[]) => verticalCompactor.compact(items, cols),
+  );
+  const rowsOf = new Map(layout.map(item => [item.i, item]));
 
   const handleLayoutChange = (newLayout: readonly { i: string; x: number; y: number; w: number; h: number }[]) => {
     if (!onLayoutChange) return;
     const layouts: Record<string, CardLayout> = {};
+    const own = new Map(config.cards.map(c => [c.id, c.layout]));
     for (const item of newLayout) {
-      layouts[item.i] = { x: item.x, y: item.y, w: item.w, h: item.h };
+      // A fill spacer is sized from the screen: keep its own size, save only the row.
+      const spacer = fillIds.has(item.i) ? own.get(item.i) : undefined;
+      layouts[item.i] = spacer
+        ? { ...spacer, y: item.y }
+        : { x: item.x, y: item.y, w: item.w, h: item.h };
     }
     onLayoutChange(layouts);
   };
@@ -192,14 +215,14 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
           className="side-panel-auto-grid"
           style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridAutoRows: rowHeight }}
         >
-          {config.cards.map(card => (
+          {inReadingOrder(config.cards).map(card => (
             <div
               key={card.id}
               className="side-panel-auto-grid-item"
               style={{
                 position: 'relative',
-                gridColumn: `span ${Math.min(card.layout.w, cols)}`,
-                gridRow: `span ${card.layout.h}`,
+                gridColumn: `span ${Math.min(rowsOf.get(card.id)?.w ?? card.layout.w, cols)}`,
+                gridRow: `span ${rowsOf.get(card.id)?.h ?? card.layout.h}`,
               }}
             >
               {renderCard(card)}
@@ -223,13 +246,14 @@ export default function CardGrid({ config, ha, cardStates, width, editMode, onLa
         gridConfig={{
           cols,
           rowHeight,
-          margin: [8, 8] as const,
+          margin: [MARGIN, MARGIN] as const,
           containerPadding: [0, 0] as const,
           maxRows: Infinity,
         }}
         dragConfig={{ enabled: !!editMode, bounded: false }}
         resizeConfig={{ enabled: !!editMode, handles: ['se'] }}
-        onLayoutChange={handleLayoutChange}
+        // Only edits are saved: while viewing, positions depend on the screen height.
+        onLayoutChange={editMode ? handleLayoutChange : undefined}
       >
         {config.cards.map(card => (
           <div key={card.id} style={{ position: 'relative' }}>

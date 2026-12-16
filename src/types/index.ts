@@ -493,7 +493,17 @@ export interface GraphCard extends BaseCard {
   refreshInterval?: number;
 }
 
-export type SidePanelCard = ScriptCard | IndicatorCard | GraphCard;
+/**
+ * Empty room between cards (the grid pulls cards up, so gaps need a card).
+ * `fill` takes all the height left in the panel and pushes the cards below it
+ * to the bottom, whatever the screen size.
+ */
+export interface SpacerCard extends BaseCard {
+  type: 'spacer';
+  fill?: boolean;
+}
+
+export type SidePanelCard = ScriptCard | IndicatorCard | GraphCard | SpacerCard;
 
 /** Salted SHA-256 of the PIN shared by every protected card (see utils/pin). */
 export interface SidePanelPin {

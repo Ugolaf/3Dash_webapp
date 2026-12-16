@@ -18,7 +18,7 @@ interface Props {
   panelPinSet?: boolean;
 }
 
-type CardType = 'script' | 'indicator' | 'graph';
+type CardType = 'script' | 'indicator' | 'graph' | 'spacer';
 /** What tapping an action card does: run its service, or open an alarm keypad sheet. */
 type TapMode = 'action' | 'alarm';
 
@@ -46,6 +46,7 @@ interface Fields {
   activeStates: string;
   dataJson: string;
   requirePin: boolean;
+  fill: boolean;
   longPressEntityId: string;
   doublePressEntityId: string;
 }
@@ -116,6 +117,9 @@ function buildCard(id: string, f: Fields, x: number, y: number): SidePanelCard {
         climateEntityId: f.climateEntityId || undefined,
         layout,
       };
+    case 'spacer':
+      // The grid sizes a fill spacer itself (full width, leftover rows).
+      return { id, type: 'spacer', title: '', fill: f.fill || undefined, layout: f.fill ? { ...layout, h: 1 } : layout };
     case 'graph':
       return {
         id, type: 'graph', title, showTitle: f.showTitle, entityId: f.entityId.trim(),
@@ -170,6 +174,7 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
   const [activeStates, setActiveStates] = useState(script?.activeStates?.join(', ') ?? '');
   const [dataJson, setDataJson] = useState(script?.action?.data ? JSON.stringify(script.action.data, null, 2) : '');
   const [requirePin, setRequirePin] = useState(!!script?.requirePin);
+  const [fill, setFill] = useState(card?.type === 'spacer' ? !!card.fill : true);
   // A new PIN for the whole panel; empty keeps the current one.
   const [newPin, setNewPin] = useState('');
   const [preset, setPreset] = useState('');
@@ -206,6 +211,10 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     setDataJson('');
     setRequirePin(false);
     setNewPin('');
+    setFill(true);
+    // A gap spans the panel by default, so cards don't slip in beside it.
+    setW(type === 'spacer' ? '4' : '2');
+    setH('1');
     setPreset('');
     setLongPressEntityId('');
     setDoublePressEntityId('');
@@ -213,10 +222,10 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
 
   const fields = useMemo<Fields>(() => ({
     type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
-    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, dataJson, requirePin,
+    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, dataJson, requirePin, fill,
     longPressEntityId, doublePressEntityId,
   }), [type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
-    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, dataJson, requirePin,
+    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, dataJson, requirePin, fill,
     longPressEntityId, doublePressEntityId]);
 
   // Push live preview to parent on every field change (edit mode only)
@@ -253,11 +262,11 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
   const pinValid = !pinTyped || PIN_PATTERN.test(newPin);
   // A protected card needs a panel PIN, the current one or the one typed here.
   const pinReady = type !== 'script' || !requirePin || (pinTyped ? pinValid : panelPinSet);
-  const canSave = title.trim() !== '' && pinValid && pinReady && (
+  const canSave = type === 'spacer' || (title.trim() !== '' && pinValid && pinReady && (
     type !== 'script' ? entityId.trim() !== ''
       : tapMode === 'alarm' ? alarmEntityId.trim() !== ''
       : targets.length > 0 && service.trim() !== '' && dataValid
-  );
+  ));
 
   const alarmPanels = useMemo(
     () => haEntities.filter(e => e.entity_id.startsWith('alarm_control_panel.')),
@@ -287,6 +296,7 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
               <option value="indicator">Indicator</option>
               <option value="script">Action</option>
               <option value="graph">Graph</option>
+              <option value="spacer">Space</option>
             </select>
           </div>
 
@@ -300,17 +310,33 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
             </div>
           )}
 
-          <div className="card-props-field">
-            <label>Title</label>
-            <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Card title" />
-          </div>
+          {type === 'spacer' ? (
+            <>
+              <label className="card-props-toggle">
+                <input type="checkbox" checked={fill} onChange={e => setFill(e.target.checked)} />
+                <span>Fill the remaining height</span>
+              </label>
+              <span className="card-props-hint">
+                {fill
+                  ? 'Takes all the free height of the panel and pushes the cards below it to the bottom, on every screen. Drag it above the cards to keep at the bottom.'
+                  : 'An empty gap: set its width and height below, then drag it where you want the space.'}
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="card-props-field">
+                <label>Title</label>
+                <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Card title" />
+              </div>
 
-          <label className="card-props-toggle">
-            <input type="checkbox" checked={showTitle} onChange={e => setShowTitle(e.target.checked)} />
-            <span>Show title on card</span>
-          </label>
+              <label className="card-props-toggle">
+                <input type="checkbox" checked={showTitle} onChange={e => setShowTitle(e.target.checked)} />
+                <span>Show title on card</span>
+              </label>
+            </>
+          )}
 
-          {type !== 'script' && (
+          {(type === 'indicator' || type === 'graph') && (
             <div className="card-props-field">
               <label>Entity ID</label>
               <EntityPicker
@@ -505,17 +531,21 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
             </div>
           )}
 
-          <div className="card-props-section">Layout</div>
-          <div className="card-props-row">
-            <div className="card-props-field">
-              <label>Width (cols)</label>
-              <input type="number" min="1" max="4" value={w} onChange={e => setW(e.target.value)} />
-            </div>
-            <div className="card-props-field">
-              <label>Height (rows)</label>
-              <input type="number" min="1" max="6" value={h} onChange={e => setH(e.target.value)} />
-            </div>
-          </div>
+          {!(type === 'spacer' && fill) && (
+            <>
+              <div className="card-props-section">Layout</div>
+              <div className="card-props-row">
+                <div className="card-props-field">
+                  <label>Width (cols)</label>
+                  <input type="number" min="1" max="4" value={w} onChange={e => setW(e.target.value)} />
+                </div>
+                <div className="card-props-field">
+                  <label>Height (rows)</label>
+                  <input type="number" min="1" max="6" value={h} onChange={e => setH(e.target.value)} />
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="card-props-footer">
