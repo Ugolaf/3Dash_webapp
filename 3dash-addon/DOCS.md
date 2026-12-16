@@ -55,6 +55,15 @@ In **Settings > Connection > Perimeter**, list the entities that arm the zones, 
 
 The side panel stays hidden until you add a card; a floating **Settings** button takes its place. To fold a panel that has cards, drag its edge past the minimum size: it shrinks to a small button that brings it back on click.
 
+### Spaces between cards
+
+Cards are always pulled up, so to leave room between them add a **Space** card (**Add Card**, type **Space**):
+
+- With **Fill the remaining height** (default), it takes all the free height of the panel and pushes the cards below it to the bottom, on every screen size. Drag it just above the cards you want at the bottom (for example the alarm simulations).
+- Without it, it is a fixed gap: set its width and height in cells, then drag it where you want the space.
+
+Spaces are invisible on the dashboard and shown as dashed boxes while editing the grid.
+
 ### Action buttons
 
 Open **Settings > Edit Grid**, press **Add Card** and pick the **Action** type. The button calls a Home Assistant service when tapped:
