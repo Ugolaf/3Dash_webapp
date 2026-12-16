@@ -60,7 +60,14 @@ export class HAConnection {
 
     const { url, port } = this.options;
     const wsUrl = buildWsUrl(url, port);
-    this.ws = new WebSocket(wsUrl);
+    try {
+      this.ws = new WebSocket(wsUrl);
+    } catch {
+      // Empty or malformed address: report it instead of taking the whole page down.
+      this.ws = null;
+      this.callbacks.onStatusChanged?.('error');
+      return;
+    }
 
     this.ws.onopen = () => {
       // Wait for auth_required from HA

@@ -56,3 +56,17 @@ describe('HAConnection.isConnected', () => {
     ha.dispose();
   });
 });
+
+describe('HAConnection.connect', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('reports a malformed address instead of throwing', () => {
+    vi.stubGlobal('window', { location: { protocol: 'https:' } });
+    vi.stubGlobal('WebSocket', class { constructor() { throw new SyntaxError('The string did not match the expected pattern.'); } });
+    const onStatusChanged = vi.fn();
+    const ha = new HAConnection({ url: '', port: 8123, token: '' }, { onStatusChanged });
+    expect(() => ha.connect()).not.toThrow();
+    expect(onStatusChanged).toHaveBeenLastCalledWith('error');
+    expect(ha.isConnected).toBe(false);
+  });
+});

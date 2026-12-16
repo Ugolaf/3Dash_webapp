@@ -24,10 +24,12 @@ function openDB(): Promise<IDBDatabase> {
 }
 
 export async function saveModel(blob: Blob, key: string = MODEL_KEY): Promise<void> {
+  // Stored as raw bytes: Safari refuses Blobs when its storage is private.
+  const bytes = await blob.arrayBuffer();
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(blob, key);
+    tx.objectStore(STORE_NAME).put(bytes, key);
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error); };
   });
@@ -38,7 +40,12 @@ export async function getModel(key: string = MODEL_KEY): Promise<Blob | null> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const req = tx.objectStore(STORE_NAME).get(key);
-    req.onsuccess = () => { db.close(); resolve(req.result ?? null); };
+    req.onsuccess = () => {
+      db.close();
+      // Models saved by earlier versions are Blobs already.
+      const stored: Blob | ArrayBuffer | undefined = req.result;
+      resolve(stored instanceof ArrayBuffer ? new Blob([stored], { type: 'model/gltf-binary' }) : stored ?? null);
+    };
     req.onerror = () => { db.close(); reject(req.error); };
   });
 }
