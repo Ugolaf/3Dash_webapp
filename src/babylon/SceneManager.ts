@@ -14,6 +14,7 @@ import {
   HighlightLayer,
   type AbstractMesh,
 } from '@babylonjs/core';
+import { viewDistance } from '../utils/viewDistance';
 
 export interface SceneContext {
   engine: Engine;
@@ -54,10 +55,9 @@ export function createScene(
   scene.clearColor = new Color4(0.067, 0.067, 0.075, 1);
 
   // Linear fog to fade the ground grid edges into the background
+  // (its distances follow the camera, see applyViewDistance below)
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogColor = new Color3(0.067, 0.067, 0.075);
-  scene.fogStart = 70;
-  scene.fogEnd = 85;
 
   // Camera
   const camera = new ArcRotateCamera(
@@ -70,7 +70,6 @@ export function createScene(
   );
   camera.fov = 0.6;
   camera.minZ = 0.1;
-  camera.maxZ = 100;
   camera.inputs.clear();
   camera.inputs.addMouseWheel();
   camera.inputs.addPointers();
@@ -88,9 +87,17 @@ export function createScene(
   // Panning can drag the target below the ground; hold it at ground level so
   // the camera (always above its target thanks to the tilt limit) stays above it.
   let groundLevel = -Infinity;
+  const applyViewDistance = () => {
+    const { far, fogStart, fogEnd } = viewDistance(camera.radius);
+    camera.maxZ = far;
+    scene.fogStart = fogStart;
+    scene.fogEnd = fogEnd;
+  };
+  applyViewDistance();
   scene.onBeforeRenderObservable.add(() => {
     const target = camera.target;
     if (target.y < groundLevel) target.y = groundLevel;
+    applyViewDistance();
   });
   const setGroundLevel = (y: number) => {
     groundLevel = y;
