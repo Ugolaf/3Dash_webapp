@@ -68,7 +68,7 @@ Spaces are invisible on the dashboard and shown as dashed boxes while editing th
 
 Open **Settings > Edit Grid**, press **Add Card** and pick the **Action** type. The button calls a Home Assistant service when tapped:
 
-- **Start from** fills the card from a preset (open all shutters, close all shutters, perimeter alarm, alarm keypad, simulate perimeter alarm, simulate alarm, all lights off) and picks the matching entities from your Home Assistant. Check the targets before saving: a smart plug that drives a lamp is only included in *All lights off* when its name says so, and you can add or remove any entity.
+- **Start from** fills the card from a preset (open all shutters, close all shutters, perimeter alarm, alarm keypad, call someone, simulate perimeter alarm, simulate alarm, all lights off) and picks the matching entities from your Home Assistant. Check the targets before saving: a smart plug that drives a lamp is only included in *All lights off* when its name says so, and you can add or remove any entity.
 - **Icon** takes any Home Assistant icon such as `mdi:shield-lock`, with suggestions as you type, or a Lucide name. **Color** tints the button.
 - **Service** is *Turn on* by default (scripts, scenes, switches). A plain service like *Turn off* runs in each target's own domain, so one button can switch off `light.*` and `switch.*` entities together; **Other service…** accepts any `domain.service`.
 - **Follow entity** shows that entity's state under the title (for example *Armed away*) and lights the button up while it is in one of the **Highlighted when** states.
@@ -80,6 +80,14 @@ Set **On tap** to **Open the alarm keypad** (or start from the *Alarm keypad* pr
 - While disarmed, one button per arm mode the panel supports (for Alarmo: *Away* and *Home*). If a door or window blocks arming, the sheet lists the open sensors.
 - During the exit or entry delay, a countdown shows the seconds left.
 - While armed, a keypad asks for the code whenever Home Assistant requires one, then **Disarm**. Home Assistant checks the code; 3Dash never stores it. A wrong code shakes the keypad.
+
+### Call someone
+
+Set **On tap** to **Choose who to call** (or start from the *Call someone* preset) to turn a wall tablet into a simple phone for children. A tap opens a sheet with one big button per person; touching one runs the script that calls them. 3Dash does not carry the call itself: the scripts rely on the phone system of your Home Assistant, for example VoIP Stack.
+
+- **People**: a name, the script that calls them, and optionally their `person` entity. The button then shows the photo set in Home Assistant (**Settings > People**), or a phone without one. The preset proposes every script named *Call …* or *Appeler …*.
+- **Follow entity** should be the call state of the tablet. Home Assistant accepts a call script even when the call then fails, so the sheet waits up to 8 seconds for one of the **Call started when** states before it closes, and offers to try again otherwise. With VoIP Stack, use `in_call`: `calling` also appears when the microphone is blocked.
+- The sheet is in French on a French device, in English otherwise.
 
 ### PIN-protected buttons
 
