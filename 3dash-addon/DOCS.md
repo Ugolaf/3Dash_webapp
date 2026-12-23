@@ -59,10 +59,20 @@ The side panel stays hidden until you add a card; a floating **Settings** button
 
 Cards are always pulled up, so to leave room between them add a **Space** card (**Add Card**, type **Space**):
 
-- With **Fill the remaining height** (default), it takes all the free height of the panel and pushes the cards below it to the bottom, on every screen size. Drag it just above the cards you want at the bottom (for example the alarm simulations).
-- Without it, it is a fixed gap: set its width and height in cells, then drag it where you want the space.
+- With **Fill the remaining height** (default), it takes all the free height of the panel and pushes the cards below it to the bottom, on every screen size. Move it just above the cards you want at the bottom (for example the alarm simulations).
+- Without it, it is a fixed gap: set its width and height in cells, then move it where you want the space.
 
 Spaces are invisible on the dashboard and shown as dashed boxes while editing the grid.
+
+### Arrange the side panel
+
+Open **Settings > Edit Grid**, then tap a card to select it. The bar under the grid acts on the selected card:
+
+- the arrows move it one step, swapping it with the card it meets;
+- **Width** and **Height** resize it one cell at a time;
+- the pencil opens its settings; the bin deletes it, and **Undo** brings it back right after.
+
+You can also drag the selected card, or pull its bottom-right corner to resize it. On a touch screen, swiping over the other cards scrolls the panel. Cards never run their action while you edit; press **Done** to go back to the dashboard.
 
 ### Action buttons
 
