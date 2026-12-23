@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { CardColor, SidePanelCard, SidePanelPin } from '../../types';
+import type { CallContact, CardColor, SidePanelCard, SidePanelPin } from '../../types';
 import EntityPicker, { type HAEntityOption } from '../EntityPicker';
 import IconPicker from './IconPicker';
 import { ACTION_PRESETS, ACTION_SERVICES, CARD_COLORS, cardColorVar } from './cardActions';
+import { callContacts } from './callContacts';
 import { makePin, PIN_PATTERN } from '../../utils/pin';
 import './CardPropertiesPanel.css';
 
@@ -19,8 +20,10 @@ interface Props {
 }
 
 type CardType = 'script' | 'indicator' | 'graph' | 'spacer';
-/** What tapping an action card does: run its service, or open an alarm keypad sheet. */
-type TapMode = 'action' | 'alarm';
+/** What tapping an action card does: run its service, or open a sheet (alarm keypad, people to call). */
+type TapMode = 'action' | 'alarm' | 'call';
+
+const NO_CONTACT: CallContact = { label: '', entityId: '' };
 
 const PERIODS = ['1h', '6h', '12h', '24h', '2d', '7d'];
 
@@ -40,6 +43,7 @@ interface Fields {
   color: CardColor | '';
   tapMode: TapMode;
   alarmEntityId: string;
+  contacts: CallContact[];
   service: string;
   targets: string[];
   stateEntityId: string;
@@ -96,6 +100,15 @@ function buildCard(id: string, f: Fields, x: number, y: number): SidePanelCard {
         // The tile follows the alarm it opens, so no separate status entity.
         return { ...common, entityId: alarm, alarmEntityId: alarm };
       }
+      const stateEntityId = f.stateEntityId.trim() || undefined;
+      if (f.tapMode === 'call') {
+        const contacts = f.contacts.map(c => ({
+          label: c.label.trim(),
+          entityId: c.entityId.trim(),
+          pictureEntityId: c.pictureEntityId?.trim() || undefined,
+        }));
+        return { ...common, entityId: contacts[0]?.entityId ?? '', contacts, stateEntityId };
+      }
       const targets = f.targets.map(t => t.trim()).filter(Boolean);
       const service = f.service.trim() || 'turn_on';
       const { data } = parseServiceData(f.dataJson);
@@ -105,7 +118,7 @@ function buildCard(id: string, f: Fields, x: number, y: number): SidePanelCard {
         ...common,
         entityId: targets[0] ?? '',
         action: plainTurnOn ? undefined : { service, entityIds: targets, ...(data ? { data } : {}) },
-        stateEntityId: f.stateEntityId.trim() || undefined,
+        stateEntityId,
       };
     }
     case 'indicator':
@@ -165,8 +178,9 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     card?.type === 'graph' ? String(card.refreshInterval ?? '') : '',
   );
   const [color, setColor] = useState<CardColor | ''>(script?.color ?? '');
-  const [tapMode, setTapMode] = useState<TapMode>(script?.alarmEntityId ? 'alarm' : 'action');
+  const [tapMode, setTapMode] = useState<TapMode>(script?.alarmEntityId ? 'alarm' : script?.contacts ? 'call' : 'action');
   const [alarmEntityId, setAlarmEntityId] = useState(script?.alarmEntityId ?? '');
+  const [contacts, setContacts] = useState<CallContact[]>(script?.contacts ? callContacts(script) : [NO_CONTACT]);
   const [service, setService] = useState(script?.action?.service ?? 'turn_on');
   const [customService, setCustomService] = useState(!isKnownService(service));
   const [targets, setTargets] = useState<string[]>(() => initialTargets(card));
@@ -203,6 +217,7 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     setColor('');
     setTapMode('action');
     setAlarmEntityId('');
+    setContacts([NO_CONTACT]);
     setService('turn_on');
     setCustomService(false);
     setTargets([]);
@@ -222,10 +237,10 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
 
   const fields = useMemo<Fields>(() => ({
     type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
-    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, dataJson, requirePin, fill,
+    w, h, color, tapMode, alarmEntityId, contacts, service, targets, stateEntityId, activeStates, dataJson, requirePin, fill,
     longPressEntityId, doublePressEntityId,
   }), [type, title, showTitle, entityId, icon, unit, precision, climateEntityId, period, refreshInterval,
-    w, h, color, tapMode, alarmEntityId, service, targets, stateEntityId, activeStates, dataJson, requirePin, fill,
+    w, h, color, tapMode, alarmEntityId, contacts, service, targets, stateEntityId, activeStates, dataJson, requirePin, fill,
     longPressEntityId, doublePressEntityId]);
 
   // Push live preview to parent on every field change (edit mode only)
@@ -245,8 +260,10 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     setTitle(p.title);
     setIcon(p.icon);
     setColor(p.color);
-    setTapMode(p.alarm ? 'alarm' : 'action');
+    setTapMode(p.alarm ? 'alarm' : p.contacts ? 'call' : 'action');
     setAlarmEntityId(p.alarm?.(haEntities) ?? '');
+    const people = p.contacts?.(haEntities) ?? [];
+    setContacts(people.length > 0 ? people : [NO_CONTACT]);
     setService(p.service);
     setCustomService(!isKnownService(p.service));
     setTargets(p.targets(haEntities));
@@ -265,6 +282,7 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
   const canSave = type === 'spacer' || (title.trim() !== '' && pinValid && pinReady && (
     type !== 'script' ? entityId.trim() !== ''
       : tapMode === 'alarm' ? alarmEntityId.trim() !== ''
+      : tapMode === 'call' ? contacts.length > 0 && contacts.every(c => c.label.trim() !== '' && c.entityId.trim() !== '')
       : targets.length > 0 && service.trim() !== '' && dataValid
   ));
 
@@ -279,6 +297,25 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
     const pin = type === 'script' && pinTyped ? makePin(newPin) : undefined;
     onSave(buildCard(id, fields, card?.layout.x ?? 0, card?.layout.y ?? Infinity), pin);
   };
+
+  const statusFields = (
+    <>
+      <div className="card-props-section">Status</div>
+      <div className="card-props-field">
+        <label>Follow entity (optional)</label>
+        <EntityPicker value={stateEntityId} onChange={setStateEntityId} placeholder={tapMode === 'call' ? 'sensor.tablet_call_state' : 'alarm_control_panel.home'} entities={haEntities} />
+        {tapMode === 'call' && (
+          <span className="card-props-hint">The call state of this tablet: tells whether the call really started, and offers to try again when it didn't.</span>
+        )}
+      </div>
+      {stateEntityId.trim() && (
+        <div className="card-props-field">
+          <label>{tapMode === 'call' ? 'Call started when' : 'Highlighted when'}</label>
+          <input value={activeStates} onChange={e => setActiveStates(e.target.value)} placeholder={tapMode === 'call' ? 'in_call' : 'on, open, armed_away…'} spellCheck={false} />
+        </div>
+      )}
+    </>
+  );
 
   return (
     <div className="card-props-overlay">
@@ -384,6 +421,7 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
                 <select value={tapMode} onChange={e => setTapMode(e.target.value as TapMode)}>
                   <option value="action">Run an action</option>
                   <option value="alarm">Open the alarm keypad</option>
+                  <option value="call">Choose who to call</option>
                 </select>
               </div>
 
@@ -398,6 +436,11 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
                     <label>Highlighted when (optional)</label>
                     <input value={activeStates} onChange={e => setActiveStates(e.target.value)} placeholder="armed_away, armed_home, arming…" spellCheck={false} />
                   </div>
+                </>
+              ) : tapMode === 'call' ? (
+                <>
+                  <ContactList contacts={contacts} onChange={setContacts} entities={haEntities} />
+                  {statusFields}
                 </>
               ) : (
                 <>
@@ -438,17 +481,7 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
                     {!dataValid && <span className="card-props-hint card-props-error">Must be a JSON object.</span>}
                   </div>
 
-                  <div className="card-props-section">Status</div>
-                  <div className="card-props-field">
-                    <label>Follow entity (optional)</label>
-                    <EntityPicker value={stateEntityId} onChange={setStateEntityId} placeholder="alarm_control_panel.home" entities={haEntities} />
-                  </div>
-                  {stateEntityId.trim() && (
-                    <div className="card-props-field">
-                      <label>Highlighted when</label>
-                      <input value={activeStates} onChange={e => setActiveStates(e.target.value)} placeholder="on, open, armed_away…" spellCheck={false} />
-                    </div>
-                  )}
+                  {statusFields}
                 </>
               )}
 
@@ -556,6 +589,48 @@ export default function CardPropertiesPanel({ card, onSave, onCancel, onPreview,
         </div>
       </div>
     </div>
+  );
+}
+
+interface ContactListProps {
+  contacts: CallContact[];
+  onChange: (contacts: CallContact[]) => void;
+  entities: HAEntityOption[];
+}
+
+/** One block per person to call: name, script that calls them, whose photo to show. */
+function ContactList({ contacts, onChange, entities }: ContactListProps) {
+  const scripts = useMemo(() => entities.filter(e => e.entity_id.startsWith('script.')), [entities]);
+  const people = useMemo(() => entities.filter(e => e.entity_id.startsWith('person.')), [entities]);
+  const update = (index: number, change: Partial<CallContact>) =>
+    onChange(contacts.map((c, i) => (i === index ? { ...c, ...change } : c)));
+
+  return (
+    <>
+      {contacts.map((contact, i) => (
+        <div className="card-props-field card-props-contact" key={i}>
+          <div className="card-props-add-row">
+            <input
+              value={contact.label}
+              onChange={e => update(i, { label: e.target.value })}
+              placeholder="Name on the button"
+              aria-label={`Name of person ${i + 1}`}
+            />
+            {contacts.length > 1 && (
+              <button type="button" className="card-props-add-btn" onClick={() => onChange(contacts.filter((_, j) => j !== i))}>
+                Remove
+              </button>
+            )}
+          </div>
+          <EntityPicker value={contact.entityId} onChange={id => update(i, { entityId: id })} placeholder="Script: script.call_dad" entities={scripts} />
+          <EntityPicker value={contact.pictureEntityId ?? ''} onChange={id => update(i, { pictureEntityId: id })} placeholder="Photo (optional): person.dad" entities={people} />
+        </div>
+      ))}
+      <button type="button" className="card-props-add-btn card-props-add-contact" onClick={() => onChange([...contacts, NO_CONTACT])}>
+        Add a person
+      </button>
+      <span className="card-props-hint">Photos are the ones of Home Assistant (Settings, People). Without a photo, the button shows a phone.</span>
+    </>
   );
 }
 

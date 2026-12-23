@@ -1,0 +1,101 @@
+/* People to call: the alarm sheet's shell, wider, with one big button per person */
+.alarm-modal.call-modal {
+  width: 520px;
+}
+
+.call-modal .alarm-error {
+  font-size: 17px;
+}
+
+.call-contacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 14px;
+}
+
+.call-contact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px 10px 16px;
+  border: 2px solid transparent;
+  border-radius: 24px;
+  background: var(--fill);
+  color: var(--text);
+  font-family: var(--font);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s var(--ease-out), background 0.2s, border-color 0.2s, opacity 0.2s;
+}
+
+.call-contact:active {
+  transform: scale(0.97);
+}
+
+.call-contact:focus-visible {
+  border-color: var(--tile-color);
+  outline: none;
+}
+
+.call-contact:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.call-contact.is-calling {
+  background: color-mix(in srgb, var(--tile-color) 18%, transparent);
+  border-color: var(--tile-color);
+}
+
+.call-contact-photo {
+  width: min(150px, 30vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--tile-color) 20%, transparent);
+  color: var(--tile-color);
+}
+
+.call-contact.is-calling .call-contact-photo {
+  animation: call-contact-pulse 1.4s ease-out infinite;
+}
+
+.call-contact-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.call-contact-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.call-contact-status {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  color: var(--tile-color);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+@keyframes call-contact-pulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tile-color) 45%, transparent); }
+  to { box-shadow: 0 0 0 18px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-contact.is-calling .call-contact-photo { animation: none; }
+}

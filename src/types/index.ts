@@ -455,6 +455,16 @@ export interface CardAction {
   data?: Record<string, unknown>;
 }
 
+/** Someone an action card can call: the script that calls them, and whose photo to show. */
+export interface CallContact {
+  /** Name on the button ("Papa"). */
+  label: string;
+  /** Script that places the call. */
+  entityId: string;
+  /** Entity whose Home Assistant picture illustrates the button (usually a `person`). */
+  pictureEntityId?: string;
+}
+
 export interface ScriptCard extends BaseCard {
   type: 'script';
   /** First target; on its own (no `action`) a tap calls `<domain>.turn_on` on it. */
@@ -470,6 +480,8 @@ export interface ScriptCard extends BaseCard {
   activeStates?: string[];
   /** Alarm panel whose keypad sheet a tap opens instead of running the action. */
   alarmEntityId?: string;
+  /** People a tap offers to call, in a sheet, instead of running the action. */
+  contacts?: CallContact[];
   /** Ask for the side panel PIN before any of this card's actions runs. */
   requirePin?: boolean;
   longPressEntityId?: string;

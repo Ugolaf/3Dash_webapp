@@ -3,6 +3,7 @@ import { Loader2, Check, X } from 'lucide-react';
 import type { CardAction, HAState, ScriptCard } from '../../../types';
 import type { HALike } from '../../../services/haWebSocket';
 import { cardColorVar, cardFollowedEntity, cardTapAction, isCardActive, runCardAction, stateLabel } from '../cardActions';
+import { callContacts, callTexts } from '../callContacts';
 import CardIcon from './CardIcon';
 
 type FeedbackState = 'idle' | 'loading' | 'success' | 'error';
@@ -17,13 +18,15 @@ interface Props {
   ha: HALike | null;
   /** State of the entity the card follows (see `cardFollowedEntity`). */
   state?: HAState;
-  /** Opens the alarm keypad sheet; tapping an alarm card calls this instead of running an action. */
-  onOpenAlarm?: () => void;
+  /** Opens the card's sheet (alarm keypad, people to call); tapping such a card calls this instead of running an action. */
+  onOpenSheet?: () => void;
   /** Asks for the side panel PIN; resolves true once it was entered. */
   confirmPin?: () => Promise<boolean>;
 }
 
-export default function ScriptCardView({ card, ha, state, onOpenAlarm, confirmPin }: Props) {
+export default function ScriptCardView({ card, ha, state, onOpenSheet, confirmPin }: Props) {
+  const callsPeople = callContacts(card).length > 0;
+  const opensSheet = !!card.alarmEntityId || callsPeople;
   const [feedback, setFeedback] = useState<FeedbackState>('idle');
   const feedbackTimer = useRef<ReturnType<typeof setTimeout>>();
   const tapTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -62,14 +65,14 @@ export default function ScriptCardView({ card, ha, state, onOpenAlarm, confirmPi
   const turnOn = useCallback((entityId: string) => run({ service: 'turn_on', entityIds: [entityId] }), [run]);
 
   const handleTap = useCallback(async () => {
-    // An alarm card only ever opens its keypad (never in grid edit mode, where there is no handler),
+    // Such a card only ever opens its sheet (never in grid edit mode, where there is no handler),
     // and only past the PIN when it is protected.
-    if (card.alarmEntityId) {
-      if (onOpenAlarm && await unlock()) onOpenAlarm();
+    if (opensSheet) {
+      if (onOpenSheet && await unlock()) onOpenSheet();
     } else {
       run(cardTapAction(card));
     }
-  }, [card, run, onOpenAlarm, unlock]);
+  }, [card, opensSheet, run, onOpenSheet, unlock]);
 
   const handleDoubleTap = useCallback(() => {
     if (card.doublePressEntityId) {
@@ -142,7 +145,8 @@ export default function ScriptCardView({ card, ha, state, onOpenAlarm, confirmPi
 
   const followed = cardFollowedEntity(card);
   const active = !!followed && isCardActive(card, state);
-  const status = followed && state ? stateLabel(state.state) : undefined;
+  const label = (value: string) => (callsPeople && callTexts(navigator.language).states[value]) || stateLabel(value);
+  const status = followed && state ? label(state.state) : undefined;
   const classes = [
     'script-card',
     active && 'is-active',
@@ -160,8 +164,8 @@ export default function ScriptCardView({ card, ha, state, onOpenAlarm, confirmPi
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
         disabled={!ha || feedback === 'loading'}
-        aria-pressed={followed && !card.alarmEntityId ? active : undefined}
-        aria-haspopup={card.alarmEntityId ? 'dialog' : undefined}
+        aria-pressed={followed && !opensSheet ? active : undefined}
+        aria-haspopup={opensSheet ? 'dialog' : undefined}
         title={card.showTitle === false ? card.title : undefined}
       >
         <span className="script-card-bubble">{renderIcon()}</span>

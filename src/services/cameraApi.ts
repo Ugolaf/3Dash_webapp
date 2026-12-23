@@ -18,14 +18,19 @@ export function cameraSupportsStream(state: HAState | null | undefined): boolean
   return (feat & CAMERA_STREAM_FEATURE) !== 0;
 }
 
+/** URL of an entity's picture (camera snapshot, photo of a person…) for a plain <img>. */
+export function entityPictureUrl(state: HAState | null | undefined): string | null {
+  const pic = state?.attributes.entity_picture;
+  if (typeof pic !== 'string' || !pic) return null;
+  return /^(https?:|data:image\/)/.test(pic) ? pic : `${haHttpBase()}${pic}`;
+}
+
 /**
  * Authenticated snapshot URL. HA's `entity_picture` already carries a signed
  * `?token=` so it works in a plain <img> without auth headers.
  */
 export function cameraSnapshotUrl(state: HAState | null | undefined): string | null {
-  const pic = state?.attributes.entity_picture as string | undefined;
-  if (!pic) return null;
-  return pic.startsWith('http') ? pic : `${haHttpBase()}${pic}`;
+  return entityPictureUrl(state);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { GridLayout } from 'react-grid-layout';
 import { verticalCompactor } from 'react-grid-layout/core';
 import 'react-grid-layout/css/styles.css';
@@ -10,8 +10,10 @@ import IndicatorCardView from './cards/IndicatorCardView';
 import GraphCardView from './cards/GraphCardView';
 import IndicatorModal from './cards/IndicatorModal';
 import AlarmPanelModal from './cards/AlarmPanelModal';
+import CallContactsModal from './cards/CallContactsModal';
 import PinPromptModal from './cards/PinPromptModal';
 import { cardColorVar, cardFollowedEntity } from './cardActions';
+import { callContacts } from './callContacts';
 import { expandFillSpacers, inReadingOrder, rowsThatFit, type GridItem } from './spacerLayout';
 import { useDemoMode } from '../../contexts/DemoModeContext';
 import { useSimulationMode } from '../../contexts/SimulationModeContext';
@@ -56,7 +58,8 @@ function useIsMobile() {
 export default function CardGrid({ config, ha, cardStates, width, height = 0, editMode, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete }: Props) {
   const isMobile = useIsMobile();
   const [selectedIndicator, setSelectedIndicator] = useState<IndicatorCard | null>(null);
-  const [alarmCard, setAlarmCard] = useState<ScriptCard | null>(null);
+  /** Action card whose sheet (alarm keypad, people to call) is open. */
+  const [sheetCard, setSheetCard] = useState<ScriptCard | null>(null);
   const [pinRequest, setPinRequest] = useState<PinRequest | null>(null);
   // Mirrors the open request so a newer one can dismiss it (its card must not wait forever).
   const pinRequestRef = useRef<PinRequest | null>(null);
@@ -72,6 +75,7 @@ export default function CardGrid({ config, ha, cardStates, width, height = 0, ed
     pinRequestRef.current = request;
     setPinRequest(request);
   });
+  const closeSheet = useCallback(() => setSheetCard(null), []);
   const { demoMode } = useDemoMode();
   const { simulationMode } = useSimulationMode();
 
@@ -85,7 +89,7 @@ export default function CardGrid({ config, ha, cardStates, width, height = 0, ed
             card={card}
             ha={ha}
             state={followed ? cardStates[followed] : undefined}
-            onOpenAlarm={editMode ? undefined : () => setAlarmCard(card)}
+            onOpenSheet={editMode ? undefined : () => setSheetCard(card)}
             confirmPin={() => requestPin(card)}
           />
         );
@@ -164,17 +168,27 @@ export default function CardGrid({ config, ha, cardStates, width, height = 0, ed
     onLayoutChange(layouts);
   };
 
-  const alarmModal = alarmCard?.alarmEntityId && (
+  const alarmModal = sheetCard?.alarmEntityId && (
     <AlarmPanelModal
-      key={alarmCard.id}
-      entityId={alarmCard.alarmEntityId}
-      title={alarmCard.title}
-      icon={alarmCard.icon}
-      color={cardColorVar(alarmCard.color)}
-      state={cardStates[alarmCard.alarmEntityId]}
+      key={sheetCard.id}
+      entityId={sheetCard.alarmEntityId}
+      title={sheetCard.title}
+      icon={sheetCard.icon}
+      color={cardColorVar(sheetCard.color)}
+      state={cardStates[sheetCard.alarmEntityId]}
       ha={ha}
       hint={demoMode || simulationMode ? `Demo code: ${DEMO_ALARM_CODE}` : undefined}
-      onClose={() => setAlarmCard(null)}
+      onClose={closeSheet}
+    />
+  );
+
+  const callModal = sheetCard && !sheetCard.alarmEntityId && callContacts(sheetCard).length > 0 && (
+    <CallContactsModal
+      key={sheetCard.id}
+      card={sheetCard}
+      states={cardStates}
+      ha={ha}
+      onClose={closeSheet}
     />
   );
 
@@ -231,6 +245,7 @@ export default function CardGrid({ config, ha, cardStates, width, height = 0, ed
         </div>
         {modal}
         {alarmModal}
+        {callModal}
         {pinModal}
       </>
     );
@@ -263,6 +278,7 @@ export default function CardGrid({ config, ha, cardStates, width, height = 0, ed
       </GridLayout>
       {modal}
       {alarmModal}
+      {callModal}
       {pinModal}
     </>
   );

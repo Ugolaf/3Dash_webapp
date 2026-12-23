@@ -739,6 +739,23 @@ export const SIMULATION_CONFIG: AppConfig = {
         activeStates: ["active"],
         layout: { x: 2, y: 9, w: 2, h: 1 },
       },
+      // Opens the "who to call" sheet: a photo button per parent.
+      {
+        id: "sim-action-call",
+        type: "script" as const,
+        title: "Call",
+        showTitle: true,
+        entityId: "script.call_dad",
+        icon: "mdi:phone",
+        color: "green" as const,
+        contacts: [
+          { label: "Dad", entityId: "script.call_dad", pictureEntityId: "person.dad" },
+          { label: "Mum", entityId: "script.call_mum", pictureEntityId: "person.mum" },
+        ],
+        stateEntityId: "sensor.tablet_call_state",
+        activeStates: ["in_call"],
+        layout: { x: 0, y: 10, w: 4, h: 1 },
+      },
       // PIN-protected simulations (demo PIN 1234): the real setup runs its
       // perimeter reaction script and triggers Alarmo.
       {
@@ -755,7 +772,7 @@ export const SIMULATION_CONFIG: AppConfig = {
           data: { variables: { zone: "Simulation", source: "3Dash" } },
         },
         requirePin: true,
-        layout: { x: 0, y: 10, w: 2, h: 1 },
+        layout: { x: 0, y: 11, w: 2, h: 1 },
       },
       {
         id: "sim-action-simulate-alarm",
@@ -769,7 +786,7 @@ export const SIMULATION_CONFIG: AppConfig = {
         stateEntityId: "alarm_control_panel.home",
         activeStates: ["triggered"],
         requirePin: true,
-        layout: { x: 2, y: 10, w: 2, h: 1 },
+        layout: { x: 2, y: 11, w: 2, h: 1 },
       },
     ],
     pin: makePin(DEMO_PANEL_PIN, "demo"),

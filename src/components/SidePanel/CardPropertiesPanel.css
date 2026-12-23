@@ -467,3 +467,17 @@
     max-width: none;
   }
 }
+
+/* People to call: one framed block each */
+.card-props-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+}
+
+.card-props-add-contact {
+  padding: 9px 14px;
+}

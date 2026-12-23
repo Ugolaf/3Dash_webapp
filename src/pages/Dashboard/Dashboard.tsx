@@ -96,6 +96,7 @@ import SettingsModal from '../../components/SettingsModal';
 import GuidedTour from '../../components/GuidedTour/GuidedTour';
 import { dashboardTourSteps } from '../../components/GuidedTour/tourSteps';
 import CardPropertiesPanel from '../../components/SidePanel/CardPropertiesPanel';
+import { callContacts } from '../../components/SidePanel/callContacts';
 import { hasVisibleCards, withLayouts } from '../../components/SidePanel/spacerLayout';
 import { SIMULATION_CONFIG, SIMULATION_MODEL_URL, DEMO_HOUSE_MODEL_ID } from '../../data/simulationData';
 import type { AppConfig, DisplayConfig, LightConfig, RemoteButton, HAState, CardLayout, SidePanelCard, SidePanelConfig, SidePanelPin } from '../../types';
@@ -111,6 +112,7 @@ function sidePanelEntityIds(panel: SidePanelConfig | undefined): Set<string> {
     if (c.type === 'indicator' && c.climateEntityId) ids.add(c.climateEntityId);
     if (c.type === 'script' && c.stateEntityId) ids.add(c.stateEntityId);
     if (c.type === 'script' && c.alarmEntityId) ids.add(c.alarmEntityId);
+    if (c.type === 'script') for (const p of callContacts(c)) if (p.pictureEntityId) ids.add(p.pictureEntityId);
   }
   return ids;
 }

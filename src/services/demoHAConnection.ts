@@ -137,6 +137,24 @@ const DEMO_SCRIPT_RINGS: Record<string, string> = {
 
 const DEMO_SCRIPT_RINGS_IDS = Object.keys(DEMO_SCRIPT_RINGS);
 
+/** Demo scripts that call a parent, as a phone system in Home Assistant would. */
+const DEMO_CALL_SCRIPTS: Record<string, string> = {
+  "script.call_dad": "Call Dad",
+  "script.call_mum": "Call Mum",
+};
+const DEMO_CALL_STATE = "sensor.tablet_call_state";
+/** Call states played after the script starts, with their delay in ms. */
+const DEMO_CALL_STEPS: [number, string][] = [[800, "in_call"], [8000, "idle"]];
+
+/** Drawn portrait, so the demo shows a photo button without shipping a real one. */
+const DEMO_PORTRAIT = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#8ecae6"/>'
+  + '<ellipse cx="50" cy="104" rx="38" ry="32" fill="#1d5f8a"/><circle cx="50" cy="45" r="22" fill="#f2c9a1"/>'
+  + '<path d="M27 42c0-18 11-25 23-25s23 7 23 25c-5-9-12-13-23-13s-18 4-23 13z" fill="#5b3a23"/>'
+  + '<circle cx="42" cy="46" r="2.6" fill="#333"/><circle cx="58" cy="46" r="2.6" fill="#333"/>'
+  + '<path d="M42 55q8 7 16 0" fill="none" stroke="#333" stroke-width="2.4" stroke-linecap="round"/></svg>',
+)}`;
+
 /** ms → Python timedelta text ("0:01:15"), the shape HA uses for timer attributes. */
 function formatTimedelta(ms: number): string {
   const total = Math.max(0, Math.round(ms / 1000));
@@ -230,6 +248,14 @@ export class DemoHAConnection {
       this.states.set(entityId, { entity_id: entityId, state: "off", attributes: {} });
     }
     this.states.set(DEMO_PERIMETER_REACTION, { entity_id: DEMO_PERIMETER_REACTION, state: "off", attributes: {} });
+
+    for (const [id, friendly_name] of Object.entries(DEMO_CALL_SCRIPTS)) {
+      this.states.set(id, { entity_id: id, state: "off", attributes: { friendly_name } });
+    }
+    this.states.set(DEMO_CALL_STATE, { entity_id: DEMO_CALL_STATE, state: "idle", attributes: { friendly_name: "Tablet call state" } });
+    this.states.set("person.dad", { entity_id: "person.dad", state: "home", attributes: { friendly_name: "Dad", entity_picture: DEMO_PORTRAIT } });
+    // No picture on purpose: shows the button without a photo.
+    this.states.set("person.mum", { entity_id: "person.mum", state: "home", attributes: { friendly_name: "Mum" } });
 
     const persisted = loadPersistedStates();
 
@@ -346,6 +372,11 @@ export class DemoHAConnection {
     // Real HA takes a list of targets in one call; the demo plays them one by one.
     if (Array.isArray(entityId)) {
       await Promise.all(entityId.map((id) => this.callService(domain, service, id, data)));
+      return;
+    }
+
+    if (domain === "script" && entityId in DEMO_CALL_SCRIPTS) {
+      this.playCall();
       return;
     }
 
@@ -638,6 +669,15 @@ export class DemoHAConnection {
     if (t !== undefined) {
       clearTimeout(t);
       this.perimeterTimeouts.delete(key);
+    }
+  }
+
+  /** Plays a call on the tablet's call state: calling, answered, over. */
+  private playCall(): void {
+    const attributes = this.states.get(DEMO_CALL_STATE)?.attributes ?? {};
+    this.updateState(DEMO_CALL_STATE, "calling", attributes);
+    for (const [ms, state] of DEMO_CALL_STEPS) {
+      this.schedule(`call:${state}`, ms, () => this.updateState(DEMO_CALL_STATE, state, attributes));
     }
   }
 

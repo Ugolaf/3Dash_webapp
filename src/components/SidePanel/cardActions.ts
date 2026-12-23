@@ -1,4 +1,4 @@
-import type { CardAction, CardColor, HAState, ScriptCard } from '../../types';
+import type { CallContact, CardAction, CardColor, HAState, ScriptCard } from '../../types';
 import type { HALike } from '../../services/haWebSocket';
 import type { HAEntityOption } from '../EntityPicker';
 
@@ -120,6 +120,8 @@ export interface ActionPreset {
   activeStates?: string[];
   /** Makes the tap open the keypad sheet of this alarm panel instead of running the service. */
   alarm?: (entities: HAEntityOption[]) => string | undefined;
+  /** Makes the tap offer these people to call instead of running the service. */
+  contacts?: (entities: HAEntityOption[]) => CallContact[];
   /** Extra service data (e.g. script variables). */
   data?: Record<string, unknown>;
   /** Ask for the side panel PIN first (real alarms: no accidental trigger). */
@@ -153,7 +155,35 @@ function mainAlarm(entities: HAEntityOption[]): string | undefined {
   return (panels.find(e => e.entity_id.includes('alarmo')) ?? panels[0])?.entity_id;
 }
 
+/** "Appeler Papa", "Call Grandma": the setup's own scripts that call someone. */
+const CALLS_SOMEONE = /^(?:appeler|call)[\s_]+(?=\S)/i;
+const CALL_WORD = /(^|[^a-z])(appel|call)([^a-z]|$)/i;
+
+export function contactsFromScripts(entities: HAEntityOption[]): CallContact[] {
+  return ofDomain(entities, 'script').flatMap(e => {
+    const names = [e.friendly_name ?? '', e.entity_id.slice('script.'.length)];
+    const name = names.find(n => CALLS_SOMEONE.test(n));
+    if (!name) return [];
+    const label = name.replace(CALLS_SOMEONE, '').replace(/_/g, ' ').trim();
+    return [{ label: label.charAt(0).toUpperCase() + label.slice(1), entityId: e.entity_id }];
+  });
+}
+
 export const ACTION_PRESETS: ActionPreset[] = [
+  {
+    id: 'call',
+    label: 'Call someone',
+    title: 'Call',
+    icon: 'mdi:phone',
+    color: 'green',
+    service: 'turn_on',
+    targets: () => [],
+    contacts: contactsFromScripts,
+    // The call state of the tablet itself: the phones of the people called have one too.
+    stateEntity: es => ofDomain(es, 'sensor').find(e => CALL_WORD.test(text(e)) && /tablet/i.test(text(e)))?.entity_id,
+    // Not "calling": VoIP Stack goes through it even when the microphone then fails.
+    activeStates: ['in_call'],
+  },
   {
     id: 'open_covers',
     label: 'Open all shutters',
