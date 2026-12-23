@@ -32,11 +32,22 @@ interface Props {
   onLayoutChange?: (layouts: Record<string, CardLayout>) => void;
   onSetTemperature?: (entityId: string, temperature: number) => void;
   onSetHvacMode?: (entityId: string, mode: string) => void;
-  onCardEdit?: (card: SidePanelCard) => void;
-  onCardDelete?: (cardId: string) => void;
+  /** Edit mode, but nothing can be selected, moved or resized for now. */
+  locked?: boolean;
+  /** Card the edit bar acts on (edit mode). */
+  selectedId?: string | null;
+  onSelect?: (cardId: string) => void;
 }
 
 const MOBILE_QUERY = '(max-width: 768px)';
+const TOUCH_QUERY = '(pointer: coarse)';
+/** Lets the grid's own move animation (0.25 s) finish before looking where a card ended up. */
+const MOVE_SETTLE_MS = 300;
+
+/** React 18 has no `inert` prop. */
+const makeInert = (el: HTMLElement | null) => {
+  if (el) el.inert = true;
+};
 
 /** A protected card waiting for the PIN sheet's answer. */
 interface PinRequest {
@@ -44,19 +55,31 @@ interface PinRequest {
   resolve: (ok: boolean) => void;
 }
 
-function useIsMobile() {
-  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    const mql = window.matchMedia(MOBILE_QUERY);
-    const handler = (e: MediaQueryListEvent) => setMobile(e.matches);
+    const mql = window.matchMedia(query);
+    const handler = (e: MediaQueryListEvent) => setMatches(e.matches);
     mql.addEventListener('change', handler);
     return () => mql.removeEventListener('change', handler);
-  }, []);
-  return mobile;
+  }, [query]);
+  return matches;
 }
 
-export default function CardGrid({ config, ha, cardStates, width, height = 0, editMode, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete }: Props) {
-  const isMobile = useIsMobile();
+export default function CardGrid({ config, ha, cardStates, width, height = 0, editMode, onLayoutChange, onSetTemperature, onSetHvacMode, locked, selectedId, onSelect }: Props) {
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const isTouch = useMediaQuery(TOUCH_QUERY);
+  // On the overlay, not the grid item: the grid replaces its items' refs with its own.
+  const selectedRef = useRef<HTMLButtonElement>(null);
+  const selectedLayout = config.cards.find(c => c.id === selectedId)?.layout;
+
+  // Keep the selected card in view when the edit bar moves it past the panel's edge.
+  useEffect(() => {
+    if (!editMode || !selectedId) return;
+    const timer = setTimeout(() => selectedRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), MOVE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [editMode, selectedId, selectedLayout?.x, selectedLayout?.y, selectedLayout?.w, selectedLayout?.h]);
+
   const [selectedIndicator, setSelectedIndicator] = useState<IndicatorCard | null>(null);
   /** Action card whose sheet (alarm keypad, people to call) is open. */
   const [sheetCard, setSheetCard] = useState<ScriptCard | null>(null);
@@ -110,25 +133,28 @@ export default function CardGrid({ config, ha, cardStates, width, height = 0, ed
     }
   };
 
-  const renderCard = (card: typeof config.cards[number]) => (
-    <>
-      {renderCardContent(card)}
-      {editMode && (
-        <div className="card-edit-overlay">
-          <button
-            className="card-edit-btn card-edit-btn-delete"
-            onClick={e => { e.stopPropagation(); onCardDelete?.(card.id); }}
-            title="Delete card"
-          >&#x2715;</button>
-          <button
-            className="card-edit-btn card-edit-btn-edit"
-            onClick={e => { e.stopPropagation(); onCardEdit?.(card); }}
-            title="Edit card"
-          >&#x270E;</button>
-        </div>
-      )}
-    </>
-  );
+  const renderCard = (card: typeof config.cards[number]) => {
+    if (!editMode) return renderCardContent(card);
+    // A finger must be able to scroll the panel, so it only drags the card it selected first.
+    const draggable = !isTouch || card.id === selectedId;
+    return (
+      <>
+        {/* Inert: arranging the panel must never run what the cards do. */}
+        <div className="card-edit-content" ref={makeInert}>{renderCardContent(card)}</div>
+        <button
+          ref={card.id === selectedId ? selectedRef : undefined}
+          className={`card-edit-overlay${draggable ? ' card-edit-grip' : ''}`}
+          disabled={locked}
+          onClick={() => onSelect?.(card.id)}
+          // The grid cancels a grip's touches, so a finger on a mouse-first screen never clicks it.
+          // Grips only: elsewhere the click still follows, and must not land on what the selection moved.
+          onPointerUp={e => { if (draggable && e.pointerType === 'touch') onSelect?.(card.id); }}
+          aria-pressed={card.id === selectedId}
+          aria-label={`Select ${card.title || 'space'}`}
+        />
+      </>
+    );
+  };
 
   const cols = config.columns ?? 4;
   const rowHeight = config.rowHeight ?? 80;
@@ -265,13 +291,18 @@ export default function CardGrid({ config, ha, cardStates, width, height = 0, ed
           containerPadding: [0, 0] as const,
           maxRows: Infinity,
         }}
-        dragConfig={{ enabled: !!editMode, bounded: false }}
-        resizeConfig={{ enabled: !!editMode, handles: ['se'] }}
+        dragConfig={{ enabled: !!editMode && !locked, bounded: false, handle: '.card-edit-grip' }}
+        resizeConfig={{ enabled: !!editMode && !locked, handles: ['se'] }}
+        onResizeStop={(_layout, _before, item) => { if (item) onSelect?.(item.i); }}
         // Only edits are saved: while viewing, positions depend on the screen height.
         onLayoutChange={editMode ? handleLayoutChange : undefined}
       >
         {config.cards.map(card => (
-          <div key={card.id} style={{ position: 'relative' }}>
+          <div
+            key={card.id}
+            className={editMode && card.id === selectedId ? 'card-selected' : undefined}
+            style={{ position: 'relative' }}
+          >
             {renderCard(card)}
           </div>
         ))}

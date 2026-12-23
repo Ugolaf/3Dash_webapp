@@ -3,6 +3,7 @@ import { Settings, Plus, LogOut, PanelLeftOpen, PanelBottomOpen } from 'lucide-r
 import type { SidePanelConfig, SidePanelCard, HAState, CardLayout } from '../../types';
 import type { HALike } from '../../services/haWebSocket';
 import CardGrid from './CardGrid';
+import GridEditBar from './GridEditBar';
 import { hasVisibleCards } from './spacerLayout';
 import './SidePanel.css';
 
@@ -20,16 +21,21 @@ interface Props {
   /** Dragging past the minimum size collapses; the restore button expands. */
   onCollapsedChange?: (collapsed: boolean) => void;
   editMode?: boolean;
+  /** The card form is open: the grid is locked until it closes. */
+  cardFormOpen?: boolean;
   onEditDone?: () => void;
   onLayoutChange?: (layouts: Record<string, CardLayout>) => void;
   onSetTemperature?: (entityId: string, temperature: number) => void;
   onSetHvacMode?: (entityId: string, mode: string) => void;
   onCardEdit?: (card: SidePanelCard) => void;
   onCardDelete?: (cardId: string) => void;
+  /** Puts a deleted card back, with the positions the cards had before. */
+  onCardRestore?: (card: SidePanelCard, layouts: Record<string, CardLayout>) => void;
   onCardAdd?: () => void;
   onExitSimulation?: () => void;
 }
 
+const NO_CARDS: SidePanelCard[] = [];
 /** Glass inset from the window edge + inner padding + border, used until the first measurement. */
 const PANEL_CHROME = 38;
 const MIN_SIZE_DESKTOP = 350;
@@ -40,7 +46,7 @@ const DEFAULT_SIZE_MOBILE = 280;
 /** How far past the minimum size the handle must be dragged for release to collapse the panel. */
 const COLLAPSE_OVERDRAG = 40;
 
-export default function SidePanel({ config, ha, cardStates, onSettingsOpen, panelSize, onPanelResize, collapsed, onCollapsedChange, editMode, onEditDone, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete, onCardAdd, onExitSimulation }: Props) {
+export default function SidePanel({ config, ha, cardStates, onSettingsOpen, panelSize, onPanelResize, collapsed, onCollapsedChange, editMode, cardFormOpen, onEditDone, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete, onCardRestore, onCardAdd, onExitSimulation }: Props) {
   const innerRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   const [gridSize, setGridSize] = useState({ width: panelSize - PANEL_CHROME, height: 200 });
@@ -50,6 +56,41 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
   // An empty panel is just chrome around a Settings button: hide it and float the controls instead.
   const hasCards = hasVisibleCards(config);
   const visible = (hasCards && !collapsed) || !!editMode;
+  const cards = config?.cards ?? NO_CARDS;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState<{ card: SidePanelCard; layouts: Record<string, CardLayout> } | null>(null);
+  const selected = cards.find(c => c.id === selectedId);
+
+  useEffect(() => {
+    if (editMode) return;
+    setSelectedId(null);
+    setDeleted(null);
+  }, [editMode]);
+
+  // A card just added (or restored) is the one to place next.
+  const knownIds = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const added = editMode && knownIds.current ? cards.filter(c => !knownIds.current?.has(c.id)) : [];
+    if (added.length === 1) {
+      setSelectedId(added[0].id);
+      setDeleted(null);
+    }
+    knownIds.current = editMode ? new Set(cards.map(c => c.id)) : null;
+  }, [cards, editMode]);
+
+  const handleSelect = (cardId: string) => {
+    setSelectedId(cardId);
+    setDeleted(null);
+  };
+  const handleDelete = (card: SidePanelCard) => {
+    setDeleted({ card, layouts: Object.fromEntries(cards.map(c => [c.id, c.layout])) });
+    setSelectedId(null);
+    onCardDelete?.(card.id);
+  };
+  const handleUndoDelete = () => {
+    if (deleted) onCardRestore?.(deleted.card, deleted.layouts);
+  };
+
   // Edit mode needs the panel open; an empty panel is already hidden.
   const canCollapse = hasCards && !editMode;
 
@@ -176,7 +217,7 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
     >
       <div className="side-panel-inner" ref={innerRef}>
         <div className="side-panel-content">
-          {config && hasCards && (
+          {config && (hasCards || (editMode && cards.length > 0)) && (
             <CardGrid
               config={config}
               ha={ha}
@@ -187,39 +228,52 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
               onLayoutChange={onLayoutChange}
               onSetTemperature={onSetTemperature}
               onSetHvacMode={onSetHvacMode}
-              onCardEdit={onCardEdit}
-              onCardDelete={onCardDelete}
+              locked={cardFormOpen}
+              selectedId={selectedId}
+              onSelect={handleSelect}
             />
           )}
-          <div className="side-panel-footer" ref={footerRef}>
-            {editMode ? (
-              <>
-                <button className="side-panel-add-btn" onClick={onCardAdd}>
-                  <Plus size={15} strokeWidth={2} />
-                  Add Card
+          {!editMode && (
+            <div className="side-panel-footer" ref={footerRef}>
+              {onSettingsOpen && (
+                <button className="side-panel-settings-btn" onClick={onSettingsOpen}>
+                  <Settings size={15} strokeWidth={1.75} />
+                  Settings
                 </button>
-                <button className="side-panel-done-btn" onClick={onEditDone}>
-                  Done
+              )}
+              {onExitSimulation && (
+                <button className="side-panel-exit-sim-btn" onClick={onExitSimulation}>
+                  <LogOut size={15} strokeWidth={2} />
+                  Exit Simulation
                 </button>
-              </>
-            ) : (
-              <>
-                {onSettingsOpen && (
-                  <button className="side-panel-settings-btn" onClick={onSettingsOpen}>
-                    <Settings size={15} strokeWidth={1.75} />
-                    Settings
-                  </button>
-                )}
-                {onExitSimulation && (
-                  <button className="side-panel-exit-sim-btn" onClick={onExitSimulation}>
-                    <LogOut size={15} strokeWidth={2} />
-                    Exit Simulation
-                  </button>
-                )}
-              </>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
+        {/* Outside the scrolling area: the edit controls stay in reach however long the grid is. */}
+        {editMode && (
+          <div className="side-panel-footer side-panel-edit-footer" ref={footerRef}>
+            <GridEditBar
+              cards={cards}
+              cols={config?.columns ?? 4}
+              selected={selected}
+              formOpen={cardFormOpen}
+              onUndoDelete={deleted ? handleUndoDelete : undefined}
+              onLayoutChange={layouts => onLayoutChange?.(layouts)}
+              onEdit={card => onCardEdit?.(card)}
+              onDelete={handleDelete}
+            />
+            <div className="side-panel-edit-actions">
+              <button className="side-panel-add-btn" disabled={cardFormOpen} onClick={onCardAdd}>
+                <Plus size={17} strokeWidth={2} />
+                Add Card
+              </button>
+              <button className="side-panel-done-btn" disabled={cardFormOpen} onClick={onEditDone}>
+                Done
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       <div
         className="side-panel-handle"

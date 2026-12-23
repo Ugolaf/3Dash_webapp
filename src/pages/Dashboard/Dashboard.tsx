@@ -2160,6 +2160,9 @@ export default function Dashboard() {
         else if (coverModalVisible) handleCoverModalClose();
         else if (cameraModalVisible) handleCameraModalClose();
         else handleModalClose();
+      } else if (e.key === ' ' && gridEditMode && tag === 'BUTTON') {
+        // Space presses the focused edit button.
+        return;
       } else if (e.key === ' ' && !settingsOpen && !modalVisible && !remoteModalVisible && !coverModalVisible && !cameraModalVisible) {
         e.preventDefault();
         if (homeViewSetting) saveHomeView();
@@ -2176,7 +2179,7 @@ export default function Dashboard() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [handleModalClose, handleRemoteModalClose, handleCoverModalClose, handleCameraModalClose, settingsOpen, modalVisible, remoteModalVisible, coverModalVisible, cameraModalVisible, resetView, navigate, homeViewSetting, saveHomeView]);
+  }, [handleModalClose, handleRemoteModalClose, handleCoverModalClose, handleCameraModalClose, settingsOpen, modalVisible, remoteModalVisible, coverModalVisible, cameraModalVisible, resetView, navigate, homeViewSetting, saveHomeView, gridEditMode]);
 
   // 3-finger touch to reset view (mobile)
   useEffect(() => {
@@ -2235,6 +2238,20 @@ export default function Dashboard() {
     if (!config?.sidePanel) return;
     const updatedCards = config.sidePanel.cards.filter(c => c.id !== cardId);
     const updatedPanel = { ...config.sidePanel, cards: updatedCards };
+    configRef.current = { ...config, sidePanel: updatedPanel };
+    updateConfig({ sidePanel: updatedPanel });
+    setSidePanelConfig(updatedPanel);
+    // Saving the open form would bring the deleted card back.
+    if (editingCard?.id === cardId) {
+      setCardPanelOpen(false);
+      setEditingCard(null);
+    }
+  }, [editingCard]);
+
+  const handleCardRestore = useCallback((card: SidePanelCard, layouts: Record<string, CardLayout>) => {
+    const config = configRef.current;
+    if (!config?.sidePanel || config.sidePanel.cards.some(c => c.id === card.id)) return;
+    const updatedPanel = withLayouts({ ...config.sidePanel, cards: [...config.sidePanel.cards, card] }, layouts);
     configRef.current = { ...config, sidePanel: updatedPanel };
     updateConfig({ sidePanel: updatedPanel });
     setSidePanelConfig(updatedPanel);
@@ -2327,19 +2344,24 @@ export default function Dashboard() {
     return () => observer.disconnect();
   }, []);
 
+  // The edit controls would leave a phone's bottom sheet one row of cards: open it wider meanwhile.
+  const shownPanelSize = gridEditMode && window.matchMedia('(max-width: 768px)').matches
+    ? Math.max(panelSize, Math.round(window.innerHeight * 0.6))
+    : panelSize;
 
   return (
-    <div className="dashboard-wrapper" style={{ '--panel-size': `${((hasVisibleCards(sidePanelConfig) && !panelCollapsed) || gridEditMode) ? panelSize : 0}px` } as React.CSSProperties}>
+    <div className="dashboard-wrapper" style={{ '--panel-size': `${((hasVisibleCards(sidePanelConfig) && !panelCollapsed) || gridEditMode) ? shownPanelSize : 0}px` } as React.CSSProperties}>
       <SidePanel
         config={sidePanelConfig}
         ha={haRef.current}
         cardStates={cardStates}
         onSettingsOpen={() => setSettingsOpen(true)}
-        panelSize={panelSize}
+        panelSize={shownPanelSize}
         onPanelResize={handlePanelResize}
         collapsed={panelCollapsed}
         onCollapsedChange={handlePanelCollapsedChange}
         editMode={gridEditMode}
+        cardFormOpen={cardPanelOpen}
         onEditDone={handleEditGridDone}
         onLayoutChange={handleGridLayoutChange}
         onSetTemperature={(entityId, temperature) => {
@@ -2351,6 +2373,7 @@ export default function Dashboard() {
         onCardAdd={handleCardAdd}
         onCardEdit={handleCardEdit}
         onCardDelete={handleCardDelete}
+        onCardRestore={handleCardRestore}
         onExitSimulation={simulationMode ? () => {
           setSimulationMode(false);
           navigate('/onboarding');
@@ -2358,6 +2381,7 @@ export default function Dashboard() {
       />
       {cardPanelOpen && (
         <CardPropertiesPanel
+          key={editingCard?.id ?? 'new'}
           card={editingCard}
           haEntities={cardPanelEntities}
           panelPinSet={!!sidePanelConfig?.pin}

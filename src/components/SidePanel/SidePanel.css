@@ -346,6 +346,167 @@
   opacity: 0.6;
 }
 
+/* Above the overlay that covers the card in edit mode */
+.side-panel-grid .react-grid-item > .react-resizable-handle {
+  z-index: 6;
+  touch-action: none;
+}
+
+/* Fingers: one large resize corner, on the selected card only, so the others stay easy to tap */
+@media (pointer: coarse) {
+  .side-panel-grid .react-grid-item > .react-resizable-handle {
+    display: none;
+  }
+
+  .side-panel-grid .react-grid-item.card-selected > .react-resizable-handle {
+    display: block;
+    width: 40px;
+    height: 40px;
+  }
+
+  .side-panel-grid .react-grid-item.card-selected > .react-resizable-handle::after {
+    right: 9px;
+    bottom: 9px;
+    width: 14px;
+    height: 14px;
+    border-width: 0 4px 4px 0;
+    border-bottom-right-radius: 6px;
+    opacity: 1;
+  }
+}
+
+/* === Edit bar: controls of the selected card === */
+.side-panel-edit-footer {
+  margin-top: 0;
+}
+
+.grid-edit-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--fill);
+}
+
+.grid-edit-row {
+  display: flex;
+  gap: 6px;
+}
+
+.grid-edit-row > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.grid-edit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 14px;
+  background: var(--card-bg);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s var(--ease-out), opacity 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.grid-edit-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.grid-edit-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.grid-edit-btn-edit {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.grid-edit-btn-delete {
+  color: var(--red);
+}
+
+.grid-edit-size {
+  display: flex;
+  align-items: center;
+}
+
+.grid-edit-size .grid-edit-btn {
+  flex: 0 0 44px;
+}
+
+.grid-edit-size-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.grid-edit-size-label strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.grid-edit-hint {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  /* As tall as the two rows of buttons: selecting a card must not shift anything under the finger. */
+  min-height: 94px;
+  text-align: center;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.grid-edit-undo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.side-panel-edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.side-panel-edit-actions > button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.side-panel-edit-actions > button {
+  flex: 1;
+  min-height: 46px;
+  margin-top: 0;
+  font-size: 14px;
+}
+
 /* === Cards (Apple widget style) === */
 
 /*

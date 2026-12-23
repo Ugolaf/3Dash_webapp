@@ -416,49 +416,37 @@
 }
 
 /* === Card edit overlay (edit/delete buttons) === */
+.card-edit-content {
+  width: 100%;
+  height: 100%;
+}
+
+/* Covers the card: the first tap selects it, whatever the card does on the dashboard. */
 .card-edit-overlay {
   position: absolute;
   inset: 0;
   z-index: 5;
-  pointer-events: none;
-}
-
-.card-edit-btn {
-  position: absolute;
-  top: 5px;
-  pointer-events: all;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: none;
-  background: var(--surface-alpha);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 11px;
-  line-height: 1;
-  transition: transform 0.2s var(--ease-out), opacity 0.15s;
   padding: 0;
-  opacity: 0.9;
+  border: none;
+  border-radius: var(--card-radius);
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.card-edit-btn:hover {
-  opacity: 1;
-  transform: scale(1.1);
+.card-edit-overlay.card-edit-grip {
+  cursor: grab;
+  touch-action: none;
 }
 
-.card-edit-btn-edit {
-  right: 5px;
-  color: var(--accent);
+.card-selected .card-edit-overlay {
+  box-shadow: inset 0 0 0 3px var(--accent);
 }
 
-.card-edit-btn-delete {
-  left: 5px;
-  color: var(--red);
+.card-edit-overlay:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (max-width: 768px) {
@@ -480,4 +468,30 @@
 
 .card-props-add-contact {
   padding: 9px 14px;
+}
+
+/* Fingers: targets of at least 36px */
+@media (pointer: coarse) {
+  .card-props-close,
+  .card-props-chip button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .card-props-chip button {
+    font-size: 18px;
+  }
+
+  .card-props-swatches {
+    gap: 10px;
+  }
+
+  .card-props-swatch {
+    width: 36px;
+    height: 36px;
+  }
+
+  .card-props-swatch.is-accent::after {
+    inset: 13px;
+  }
 }
